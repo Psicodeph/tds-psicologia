@@ -24,6 +24,10 @@
     {
       "source": "/toma",
       "destination": "/toma.html"
+    },
+    {
+      "source": "/codigos",
+      "destination": "/codigos.html"
     }
   ],
   "redirects": [
