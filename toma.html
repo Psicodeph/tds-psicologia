@@ -84,6 +84,11 @@ label{display:block;font-size:13px;font-weight:800;color:var(--ink2);margin-bott
 .carga-lamina h3{font-size:15.5px;font-weight:800;margin-bottom:3px}
 .carga-lamina .lam-sub{font-size:13px;color:var(--ink3);font-weight:600;margin-bottom:11px}
 .par{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.entendi{display:flex;align-items:flex-start;gap:10px;font-size:15.5px;font-weight:700;
+         color:var(--ink);cursor:pointer;margin-top:4px;padding:12px 14px;background:var(--plano);
+         border:1.5px solid var(--borde);border-radius:11px}
+.entendi input{width:21px;height:21px;accent-color:var(--marca);cursor:pointer;flex-shrink:0;margin-top:1px}
+.entendi.lista{border-color:var(--bien)}
 .invalida{display:flex;align-items:flex-start;gap:10px;font-size:15px;font-weight:700;
           color:var(--critico);cursor:pointer;margin-top:8px}
 .invalida input{width:19px;height:19px;accent-color:var(--critico);cursor:pointer;flex-shrink:0;margin-top:2px}
@@ -134,6 +139,26 @@ label{display:block;font-size:13px;font-weight:800;color:var(--ink2);margin-bott
       <label for="d-nacimiento">Fecha de nacimiento</label>
       <input type="date" class="campo" id="d-nacimiento">
     </div>
+    <div class="par" style="margin-bottom:13px">
+      <div>
+        <label for="d-categoria">Categoría</label>
+        <input type="text" class="campo" id="d-categoria" autocomplete="off" placeholder="Ej. Sub-14">
+      </div>
+      <div>
+        <label for="d-deporte">Deporte</label>
+        <input type="text" class="campo" id="d-deporte" autocomplete="off" placeholder="Ej. Fútbol">
+      </div>
+    </div>
+    <div class="par" style="margin-bottom:13px">
+      <div>
+        <label for="d-posicion">Posición</label>
+        <input type="text" class="campo" id="d-posicion" autocomplete="off" placeholder="Ej. Mediocampo">
+      </div>
+      <div>
+        <label for="d-centro">Centro</label>
+        <input type="text" class="campo" id="d-centro" autocomplete="off" placeholder="Ej. Tegucigalpa">
+      </div>
+    </div>
     <div>
       <label for="d-aplica">¿Quién está aplicando la prueba?</label>
       <input type="text" class="campo" id="d-aplica" autocomplete="off" placeholder="Tu nombre">
@@ -147,11 +172,12 @@ label{display:block;font-size:13px;font-weight:800;color:var(--ink2);margin-bott
     <h1>Stroop · tres láminas de 45 segundos</h1>
     <p class="ayuda">El atleta lee de la hoja impresa. Esta pantalla solo lleva el tiempo.</p>
     <div class="consigna" id="texto-instrucciones"></div>
-    <p class="ayuda" style="margin-bottom:0"><b>Importante:</b> las tres láminas van seguidas, sin
-      pausa para anotar. Marcá en tu hoja hasta dónde llegó y los errores de cada una, y al final
-      los cargás todos juntos. Si la toma se interrumpe, no sirve: hay que rehacerla entera con
-      otro código.</p>
-    <button class="boton" id="btn-empezar">Empezar</button>
+    <p class="ayuda"><b>Subí el volumen del teléfono.</b> Al terminar cada lámina suena un pitido
+      largo, y es lo que marca el corte.</p>
+    <p class="ayuda" style="margin-bottom:0"><b>Para quien aplica:</b> las tres láminas van seguidas,
+      sin pausa para anotar. Marcá en tu hoja hasta dónde llegó y los errores de cada una, y al
+      final los cargás todos juntos. Si una lámina se interrumpe, se repite esa lámina.</p>
+    <button class="boton" id="btn-empezar">Continuar</button>
   </div>
 
   <!-- 5. Cronómetro -->
@@ -164,6 +190,11 @@ label{display:block;font-size:13px;font-weight:800;color:var(--ink2);margin-bott
       <div class="aro"><span id="aro"></span></div>
       <div class="pasos" id="pasos"></div>
     </div>
+    <div class="consigna" id="consigna-lamina"></div>
+    <label class="entendi" id="caja-entendi">
+      <input type="checkbox" id="chk-entendi">
+      <span>Le leí la consigna y dice que la entendió</span>
+    </label>
     <button class="boton" id="btn-reloj"></button>
   </div>
 
@@ -211,11 +242,11 @@ const sb = createClient(
 const VENTANA = 45;
 const LAMINAS = [
   { k:'P',  nombre:'Palabras',      sub:'Lámina 1 · lee las palabras',
-    consigna:'Lee en voz alta los nombres de los colores, por columnas, lo más rápido que puedas. Si te equivocás, te corrijo y seguís.' },
+    consigna:'En esta lámina vas a LEER las palabras en voz alta: rojo, verde, azul. Empezá por la primera columna y seguí hacia abajo. Cuando termines una columna, seguís con la de al lado. Lo más rápido que puedas.' },
   { k:'C',  nombre:'Colores',       sub:'Lámina 2 · nombra los colores',
-    consigna:'Decí en voz alta el color de cada grupo de X, por columnas, lo más rápido que puedas.' },
+    consigna:'Acá no hay palabras: hay grupos de equis de colores. Vas a DECIR EL COLOR de cada grupo, por columnas, lo más rápido que puedas.' },
   { k:'PC', nombre:'Palabra-color', sub:'Lámina 3 · el color de la tinta',
-    consigna:'Decí el COLOR DE LA TINTA con que está escrita cada palabra, no la palabra. Lo más rápido que puedas.' }
+    consigna:'Esta es la más difícil. Vas a ver palabras escritas con tinta de otro color. Tenés que decir EL COLOR DE LA TINTA, no leer la palabra. Si dice "rojo" escrito en azul, decís azul. Por columnas y lo más rápido que puedas.' }
 ];
 
 // Interferencia de Golden: se compara lo que hizo en la tercera lámina contra
@@ -235,6 +266,10 @@ function puntuar(laminas){
   };
 }
 
+// Lo que el atleta puede completar o corregir antes de empezar. Nada de esto
+// toca su ficha: viaja dentro de la evaluación para que la psicóloga lo
+// confirme.
+const CAMPOS_ATLETA = ['categoria', 'deporte', 'posicion', 'centro'];
 let ACCESO = null, CODIGO = '', ATLETA = null, LAMINA = 0, TIEMPOS = {}, HECHOS = {};
 
 function g(id){ return document.getElementById(id); }
@@ -310,14 +345,23 @@ function elegirAtleta(a){
   g('datos-nombre').textContent = a.nombre;
   g('d-nombre').value = a.nombre || '';
   g('d-nacimiento').value = (a.fecha_nacimiento || '').substring(0, 10);
+  CAMPOS_ATLETA.forEach(k => { g('d-' + k).value = a[k] || ''; });
   ver('p-datos');
 }
 
+// Al principio, solo lo general. La consigna de cada lámina se da cuando le
+// toca: tres consignas juntas al arranque no se retienen.
+const GENERAL = [
+  'Vamos a hacer tres láminas, una por vez. Antes de cada una te explico qué hay que hacer.',
+  'En cada lámina tenés 45 segundos. Hacelo lo más rápido que puedas, sin saltearte ninguna.',
+  'Si te equivocás, lo repetís bien y seguís. No pasa nada.',
+  'Cuando suena el pitido, parás.'
+];
 function aInstrucciones(){
   const caja = g('texto-instrucciones');
   caja.textContent = '';
-  LAMINAS.forEach((l, i) => caja.appendChild(el('div',{style: i ? 'margin-top:11px' : ''},[
-    el('b',{txt:l.nombre + ': '}), document.createTextNode(l.consigna)
+  GENERAL.forEach((t, i) => caja.appendChild(el('div',{style: i ? 'margin-top:9px' : ''}, [
+    document.createTextNode(t)
   ])));
   ver('p-instrucciones');
 }
@@ -342,15 +386,33 @@ function prepararLamina(){
   g('reloj-num').classList.remove('poco');
   g('reloj-pie').textContent = l.sub;
   g('aro').style.width = '100%';
-  g('btn-reloj').textContent = 'Arrancar ' + l.nombre.toLowerCase();
-  g('btn-reloj').disabled = false;
+  g('consigna-lamina').textContent = l.consigna;
+  mostrarConsigna(true);
+  g('chk-entendi').checked = false;
+  revisarEntendi();
   pintarPasos();
   ver('p-reloj');
+}
+// La casilla no es burocracia: sin ella se arranca el cronómetro con el
+// atleta todavía sin entender qué hay que hacer, y la toma se pierde.
+function mostrarConsigna(ver){
+  g('consigna-lamina').style.display = ver ? 'block' : 'none';
+  g('caja-entendi').style.display = ver ? 'flex' : 'none';
+}
+function revisarEntendi(){
+  const listo = g('chk-entendi').checked;
+  g('caja-entendi').classList.toggle('lista', listo);
+  g('btn-reloj').disabled = !listo;
+  g('btn-reloj').textContent = listo
+    ? 'Arrancar ' + LAMINAS[LAMINA].nombre.toLowerCase()
+    : 'Leé la consigna y marcá la casilla';
 }
 
 async function arrancar(){
   if (corriendo) return;
+  if (!g('chk-entendi').checked) return;
   corriendo = true;
+  mostrarConsigna(false);
   g('btn-reloj').disabled = true;
   g('btn-reloj').textContent = 'Corriendo…';
   g('reloj-pie').textContent = 'Que no pare hasta el pitido.';
@@ -374,27 +436,34 @@ function terminarLamina(arranque){
                                  duracion_real_ms: Date.now() - arranque };
   if (candado) { try { candado.release(); } catch(e) {} candado = null; }
   pitar();
-  if (navigator.vibrate) try { navigator.vibrate([220, 90, 220]); } catch(e) {}
+  if (navigator.vibrate) try { navigator.vibrate([400, 120, 400, 120, 400]); } catch(e) {}
   LAMINA++;
   if (LAMINA < LAMINAS.length) {
     prepararLamina();
-    g('reloj-pie').textContent = 'Listo. Marcá en tu hoja y seguí cuando esté preparado.';
+    g('reloj-pie').textContent = 'Listo. Marcá en tu hoja y leele la consigna de la que sigue.';
   } else {
     pintarCarga();
   }
 }
 
 // Un pitido sin archivo de audio, para que la página no dependa de nada.
+// Tres toques de medio segundo en vez de uno corto: en una cancha, con ruido
+// y el teléfono en el bolsillo, un bip de 0,7 segundos se pierde.
 function pitar(){
   try {
     const ac = new (window.AudioContext || window.webkitAudioContext)();
-    const osc = ac.createOscillator(), vol = ac.createGain();
-    osc.frequency.value = 880; osc.type = 'sine';
-    vol.gain.setValueAtTime(0.0001, ac.currentTime);
-    vol.gain.exponentialRampToValueAtTime(0.35, ac.currentTime + 0.02);
-    vol.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.7);
-    osc.connect(vol); vol.connect(ac.destination);
-    osc.start(); osc.stop(ac.currentTime + 0.75);
+    if (ac.state === 'suspended') ac.resume();
+    [0, 0.62, 1.24].forEach(desfase => {
+      const osc = ac.createOscillator(), vol = ac.createGain();
+      const t0 = ac.currentTime + desfase;
+      osc.frequency.value = 880; osc.type = 'square';
+      vol.gain.setValueAtTime(0.0001, t0);
+      vol.gain.exponentialRampToValueAtTime(0.6, t0 + 0.02);
+      vol.gain.setValueAtTime(0.6, t0 + 0.42);
+      vol.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.52);
+      osc.connect(vol); vol.connect(ac.destination);
+      osc.start(t0); osc.stop(t0 + 0.55);
+    });
   } catch(e) {}
 }
 
@@ -448,6 +517,10 @@ async function enviar(){
   const nom = g('d-nombre').value.trim(), nac = g('d-nacimiento').value;
   if (nom && nom !== ATLETA.nombre) declarado.nombre = nom;
   if (nac && nac !== (ATLETA.fecha_nacimiento || '').substring(0, 10)) declarado.fecha_nacimiento = nac;
+  CAMPOS_ATLETA.forEach(k => {
+    const v = g('d-' + k).value.trim();
+    if (v && v !== (ATLETA[k] || '')) declarado[k] = v;
+  });
 
   const datos = {
     version: 'golden', modo: 'examinador', ventana_seg: VENTANA,
@@ -511,6 +584,7 @@ g('btn-empezar').addEventListener('click', () => { LAMINA = 0; TIEMPOS = {}; pre
 g('btn-reloj').addEventListener('click', botonReloj);
 g('btn-enviar').addEventListener('click', enviar);
 g('btn-otro').addEventListener('click', otroAtleta);
+g('chk-entendi').addEventListener('change', revisarEntendi);
 g('chk-invalida').addEventListener('change', () => {
   g('caja-motivo').classList.toggle('oculto', !g('chk-invalida').checked);
 });
@@ -520,9 +594,11 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && corriendo) {
     clearInterval(temporizador);
     corriendo = false;
-    g('reloj-pie').textContent = 'Se interrumpió. Esta lámina hay que repetirla.';
-    g('btn-reloj').textContent = 'Repetir ' + LAMINAS[LAMINA].nombre.toLowerCase();
-    g('btn-reloj').disabled = false;
+    g('reloj-pie').textContent = 'Se interrumpió. Esta lámina hay que repetirla entera.';
+    mostrarConsigna(true);
+    g('chk-entendi').checked = false;
+    revisarEntendi();
+    g('btn-reloj').textContent = 'Leé la consigna y marcá la casilla';
   }
 });
 
