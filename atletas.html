@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/demo.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
@@ -330,6 +331,10 @@ const sb = createClient(
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzYm10ZW5mY2picnJvY3JuZmVwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA1MTIxNjcsImV4cCI6MjA5NjA4ODE2N30.9N-xdmGwcuUF3EBYsjB4bEMeWbXVjmWZbizIeUudEkA',
   { auth: { storage: window.sessionStorage } }
 );
+// Mientras el modo demostración está activo la app es de solo lectura, para
+// que no quede un nombre falso guardado ni se edite nada sin querer.
+ModoDemo.blindar(sb);
+document.addEventListener('DOMContentLoaded', () => ModoDemo.barra());
 const DOMINIO = 'tds.example.com';
 
 // ── Definición de las pruebas ────────────────────────────────────────────
@@ -442,10 +447,13 @@ async function arrancar(){
     return;
   }
   ATLETAS = ra.data || [];
+  const evaluaciones = re.data || [], sesiones = (rs && rs.data) || [];
+  // Antes de pintar nada: en modo demostración los nombres se cambian acá.
+  ModoDemo.aplicar({ atletas: ATLETAS, evaluaciones, sesiones });
   PORATLETA = {};
-  (re.data || []).forEach(ev => { (PORATLETA[ev.atleta_id] = PORATLETA[ev.atleta_id] || []).push(ev); });
+  evaluaciones.forEach(ev => { (PORATLETA[ev.atleta_id] = PORATLETA[ev.atleta_id] || []).push(ev); });
   SESIONES = {};
-  ((rs && rs.data) || []).forEach(se => { (SESIONES[se.atleta_id] = SESIONES[se.atleta_id] || []).push(se); });
+  sesiones.forEach(se => { (SESIONES[se.atleta_id] = SESIONES[se.atleta_id] || []).push(se); });
   document.getElementById('contador').textContent = '(' + ATLETAS.length + ')';
   pintarLista();
   // Al volver de guardar una evaluación se abre directo la ficha del atleta.
