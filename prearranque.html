@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/demo.js"></script>
 <style>
 :root{
   color-scheme: light;
@@ -234,6 +235,10 @@ const sb = createClient(
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzYm10ZW5mY2picnJvY3JuZmVwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA1MTIxNjcsImV4cCI6MjA5NjA4ODE2N30.9N-xdmGwcuUF3EBYsjB4bEMeWbXVjmWZbizIeUudEkA',
   { auth: { storage: window.sessionStorage } }
 );
+// Mientras el modo demostración está activo la app es de solo lectura, para
+// que no quede un nombre falso guardado ni se edite nada sin querer.
+ModoDemo.blindar(sb);
+document.addEventListener('DOMContentLoaded', () => ModoDemo.barra());
 const DOMINIO = 'tds.example.com';
 
 // ── El modelo de los cuatro estados ───────────────────────────────────────
@@ -357,6 +362,7 @@ async function arrancar(){
   ]);
   ATLETAS = (ra && ra.data) || [];
   COMPETENCIAS = (rc && rc.data) || [];
+  ModoDemo.aplicar({ atletas: ATLETAS, competencias: COMPETENCIAS });
   if (COMPETENCIAS.length && !COMP) COMP = COMPETENCIAS[0];
   pintarCompetencias();
   if (COMP) await cargarCompetencia();
@@ -415,6 +421,7 @@ async function cargarMediciones(){
   if (!ids.length) { MEDICIONES = []; return; }
   const r = await sb.from('evaluaciones').select('*').eq('tipo','prearranque').in('aplicacion_id', ids);
   MEDICIONES = (r && r.data) || [];
+  ModoDemo.aplicar({ atletas: ATLETAS, evaluaciones: MEDICIONES, aplicaciones: APLICACIONES });
 }
 
 function plantel(){
