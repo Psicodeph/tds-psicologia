@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Códigos de toma — Melany Ordóñez</title>
+<link rel="icon" href="/assets/icono.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js"></script>
+<style>
+:root{
+  color-scheme: light;
+  --marca:#1aa8e0; --marca-fuerte:#0b7fae; --marca-suave:#e8f6fd;
+  --plano:#f9f9f7; --superficie:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --ink3:#898781;
+  --linea:#e1e0d9; --eje:#c3c2b7; --borde:rgba(11,11,11,.10);
+  --critico:#b3261e; --bien:#0F6E56; --serio:#854F0B; --radio:12px;
+}
+@media (prefers-color-scheme: dark){
+  :root:where(:not([data-theme="light"])){
+    color-scheme: dark;
+    --plano:#0d0d0d; --superficie:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --ink3:#898781;
+    --linea:#2c2c2a; --eje:#383835; --borde:rgba(255,255,255,.10);
+    --marca:#4FC3F0; --marca-fuerte:#7fd4f5; --marca-suave:#10303d;
+    --critico:#e05a52; --bien:#49c79b; --serio:#f0ad4d;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --plano:#0d0d0d; --superficie:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --ink3:#898781;
+  --linea:#2c2c2a; --eje:#383835; --borde:rgba(255,255,255,.10);
+  --marca:#4FC3F0; --marca-fuerte:#7fd4f5; --marca-suave:#10303d;
+  --critico:#e05a52; --bien:#49c79b; --serio:#f0ad4d;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--plano);color:var(--ink);font-family:'Nunito','Segoe UI',system-ui,sans-serif;font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%}
+
+#acceso{position:fixed;inset:0;background:var(--marca);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}
+.acceso-caja{background:var(--superficie);border-radius:20px;padding:40px 32px;max-width:400px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.acceso-caja img{width:110px;margin-bottom:14px}
+.acceso-sub{font-size:14px;color:var(--ink2);margin-bottom:22px}
+.campo{width:100%;background:var(--plano);border:1.5px solid var(--eje);border-radius:10px;padding:12px 14px;font-size:16px;font-weight:600;color:var(--ink);font-family:inherit;outline:none;color-scheme:inherit}
+.campo:focus{border-color:var(--marca)}
+.acceso-caja .campo{margin-bottom:10px}
+.boton{width:100%;background:var(--marca);color:#fff;border:none;border-radius:10px;padding:14px;font-size:17px;font-weight:800;cursor:pointer;font-family:inherit}
+.error{color:var(--critico);font-size:14px;font-weight:700;margin-top:10px;display:none}
+
+header{background:var(--superficie);border-bottom:1px solid var(--borde);position:sticky;top:0;z-index:100}
+.header-in{max-width:1000px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.marca{display:flex;align-items:center;gap:11px;margin-right:auto}
+.marca img{width:30px}
+.marca-nombre{font-size:17px;font-weight:900;line-height:1.15}
+.marca-rol{font-size:12px;color:var(--ink2);font-weight:600}
+nav{display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+nav a{color:var(--ink2);text-decoration:none;font-size:15px;font-weight:700;padding:7px 13px;border-radius:8px}
+nav a:hover{background:var(--marca-suave);color:var(--marca-fuerte)}
+nav a.activo{background:var(--marca);color:#fff}
+.btn-tema{background:none;border:1px solid var(--borde);border-radius:8px;padding:6px 11px;font-family:inherit;font-size:14px;font-weight:700;color:var(--ink2);cursor:pointer;white-space:nowrap}
+
+.envoltura{max-width:1000px;margin:0 auto;padding:20px}
+.tarjeta{background:var(--superficie);border:1px solid var(--borde);border-radius:var(--radio);padding:20px;margin-bottom:16px}
+.tarjeta-cab{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+h2{font-size:12px;font-weight:800;color:var(--marca-fuerte);text-transform:uppercase;letter-spacing:.8px}
+.ayuda{font-size:13.5px;color:var(--ink2);margin-bottom:14px}
+label{display:block;font-size:12.5px;font-weight:800;color:var(--ink2);margin-bottom:5px}
+.columnas{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:14px}
+.columnas>*{min-width:0}
+
+.fichas{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.ficha{background:var(--plano);border:1.5px solid var(--borde);border-radius:20px;padding:8px 15px;font-family:inherit;font-size:14.5px;font-weight:700;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.ficha:hover{background:var(--marca-suave);color:var(--marca-fuerte)}
+.ficha.on{background:var(--marca);border-color:var(--marca);color:#fff}
+.btn-chico{background:var(--superficie);border:1px solid var(--borde);border-radius:8px;padding:7px 13px;font-family:inherit;font-size:13.5px;font-weight:700;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.btn-chico:hover{background:var(--plano);border-color:var(--marca);color:var(--marca-fuerte)}
+.btn-chico.peligro{color:var(--critico);border-color:rgba(208,59,59,.4)}
+
+/* El código entregable */
+.entrega{display:flex;gap:22px;align-items:center;flex-wrap:wrap;background:var(--plano);
+         border:1px solid var(--borde);border-radius:14px;padding:20px}
+.qr-caja{background:#fff;border-radius:12px;padding:12px;line-height:0;flex-shrink:0}
+.qr-caja svg{display:block;width:168px;height:168px;shape-rendering:crispEdges}
+.entrega-datos{flex:1;min-width:230px}
+.codigo-grande{font-size:38px;font-weight:900;letter-spacing:7px;font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;
+               word-break:break-all;line-height:1.15}
+.codigo-sub{font-size:13.5px;color:var(--ink2);font-weight:600;margin:7px 0 13px}
+.enlace{font-size:12.5px;color:var(--ink3);word-break:break-all;margin-bottom:13px}
+.acciones{display:flex;gap:8px;flex-wrap:wrap}
+
+table.lista{width:100%;border-collapse:collapse;min-width:620px}
+table.lista th{font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--ink3);font-weight:800;padding:8px 7px;border-bottom:1px solid var(--linea);text-align:left}
+table.lista td{padding:10px 7px;border-bottom:1px solid var(--linea);vertical-align:middle;font-size:14.5px}
+table.lista tr:last-child td{border-bottom:none}
+.tabla-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.mono{font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-weight:800;letter-spacing:1.5px}
+.chapa{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:11.5px;font-weight:800;white-space:nowrap}
+.vacio{color:var(--ink3);text-align:center;padding:26px 14px;font-size:14.5px}
+.sin-perfil{font-size:11px;color:var(--serio);font-weight:800}
+
+#aviso{position:fixed;left:50%;transform:translateX(-50%);top:14px;background:var(--superficie);border:1px solid var(--borde);border-radius:10px;padding:11px 18px;box-shadow:0 10px 30px rgba(0,0,0,.2);font-size:14.5px;font-weight:700;z-index:999;opacity:0;pointer-events:none;transition:opacity .15s}
+#aviso.ver{opacity:1}
+#aviso.mal{border-color:var(--critico);color:var(--critico)}
+
+@media print{
+  header,.no-imprimir,nav{display:none!important}
+  body{background:#fff;color:#000}
+  .tarjeta{border:none;padding:0}
+  .entrega{break-inside:avoid;border:1px solid #bbb;background:#fff;margin-bottom:18px}
+  .codigo-grande{color:#000}
+}
+</style>
+</head>
+<body>
+
+<div id="acceso">
+  <div class="acceso-caja">
+    <img src="/assets/logo.png" alt="Logo de Melany Ordóñez">
+    <div class="acceso-sub">Psicología del Deporte</div>
+    <input type="text" class="campo" id="usuario" placeholder="Usuario" autocomplete="username" autocapitalize="none" spellcheck="false" onkeydown="if(event.key==='Enter')entrar()">
+    <input type="password" class="campo" id="clave" placeholder="Contraseña" autocomplete="current-password" onkeydown="if(event.key==='Enter')entrar()">
+    <button class="boton" onclick="entrar()">Ingresar</button>
+    <div class="error" id="acceso-error"></div>
+  </div>
+</div>
+
+<header>
+  <div class="header-in">
+    <div class="marca">
+      <img src="/assets/icono.png" alt="">
+      <div>
+        <div class="marca-nombre">Melany Ordóñez</div>
+        <div class="marca-rol">Psicología del Deporte</div>
+      </div>
+    </div>
+    <nav>
+      <a href="/">Evaluar</a>
+      <a href="/atletas">Atletas</a>
+      <a href="/prearranque">Prearranque</a>
+      <a href="/codigos" class="activo">Códigos</a>
+      <a href="/consultas">Consultas</a>
+      <button class="btn-tema" id="btn-tema" onclick="rotarTema()" title="Cambiar entre claro y oscuro"></button>
+    </nav>
+  </div>
+</header>
+
+<div class="envoltura">
+  <div class="tarjeta no-imprimir">
+    <div class="tarjeta-cab"><h2>Generar un código</h2></div>
+    <div class="ayuda">El código y el QR son lo mismo: el QR lleva el código adentro de un enlace.
+      Mandá el QR si lo pueden escanear, y si no, dictá el código. No tiene I, L, O, U, 0 ni 1,
+      justamente para que no haya dudas al dictarlo.</div>
+
+    <div class="fichas" style="margin-bottom:16px">
+      <button class="ficha on" id="tipo-atleta" type="button" onclick="elegirTipo('atleta')">Un atleta</button>
+      <button class="ficha" id="tipo-sesion" type="button" onclick="elegirTipo('sesion')">Una jornada</button>
+    </div>
+
+    <!-- Un atleta -->
+    <div id="form-atleta">
+      <label for="buscar-atleta">Atleta</label>
+      <input type="text" class="campo" id="buscar-atleta" autocomplete="off" placeholder="Escribí el nombre…">
+      <div class="fichas" id="sugerencias" style="margin-top:9px"></div>
+      <div id="elegido" class="fichas" style="margin-top:9px"></div>
+    </div>
+
+    <!-- Una jornada -->
+    <div id="form-sesion" style="display:none">
+      <div class="columnas">
+        <div>
+          <label for="etiqueta">Nombre de la jornada</label>
+          <input type="text" class="campo" id="etiqueta" autocomplete="off" placeholder="Ej. Sub-14 Tegucigalpa">
+        </div>
+        <div>
+          <label for="buscar-grupo">Agregar atletas</label>
+          <input type="text" class="campo" id="buscar-grupo" autocomplete="off" placeholder="Escribí el nombre…">
+        </div>
+      </div>
+      <div class="fichas" id="sugerencias-grupo" style="margin-bottom:9px"></div>
+      <div class="fichas" id="atajos-categoria" style="margin-bottom:9px"></div>
+      <div class="fichas" id="grupo"></div>
+    </div>
+
+    <div class="columnas" style="margin-top:16px">
+      <div>
+        <label for="aplica">¿Quién va a aplicar? (opcional)</label>
+        <input type="text" class="campo" id="aplica" autocomplete="off" placeholder="Ej. Entrenador Pérez">
+      </div>
+      <div>
+        <label for="vence">Válido hasta el final del día</label>
+        <input type="date" class="campo" id="vence">
+      </div>
+    </div>
+
+    <button class="boton" id="btn-generar" onclick="generar()" style="margin-top:4px">Generar código</button>
+    <div class="error" id="error-generar"></div>
+  </div>
+
+  <div id="recien" style="display:none"></div>
+
+  <div class="tarjeta">
+    <div class="tarjeta-cab">
+      <h2>Códigos generados</h2>
+      <button class="btn-chico no-imprimir" onclick="cargarCodigos()">Actualizar</button>
+    </div>
+    <div id="tabla-codigos"></div>
+  </div>
+</div>
+
+<div id="aviso"></div>
+
+<script>
+const TEMAS = [{ v:'auto', lbl:'Automático' }, { v:'light', lbl:'Claro' }, { v:'dark', lbl:'Oscuro' }];
+function temaGuardado(){ try { return localStorage.getItem('tds-tema') || 'auto'; } catch(e) { return 'auto'; } }
+function aplicarTema(v){
+  if (v === 'auto') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', v);
+  try { localStorage.setItem('tds-tema', v); } catch(e) {}
+  const b = document.getElementById('btn-tema');
+  if (b) b.textContent = (v === 'dark' ? '🌙 ' : v === 'light' ? '☀️ ' : '🖥️ ') + TEMAS.find(x => x.v === v).lbl;
+}
+function rotarTema(){
+  const i = TEMAS.findIndex(x => x.v === temaGuardado());
+  aplicarTema(TEMAS[(i + 1) % TEMAS.length].v);
+}
+aplicarTema(temaGuardado());
+
+const { createClient } = supabase;
+const sb = createClient(
+  'https://esbmtenfcjbrrocrnfep.supabase.co',
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzYm10ZW5mY2picnJvY3JuZmVwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA1MTIxNjcsImV4cCI6MjA5NjA4ODE2N30.9N-xdmGwcuUF3EBYsjB4bEMeWbXVjmWZbizIeUudEkA',
+  { auth: { storage: window.sessionStorage } }
+);
+const DOMINIO = 'tds.example.com';
+
+let ATLETAS = [], CODIGOS = [], TIPO = 'atleta', ELEGIDO = null, GRUPO = [];
+
+function g(id){ return document.getElementById(id); }
+function el(tag, props, hijos){
+  const n = document.createElement(tag);
+  if (props) for (const k in props) {
+    if (k === 'txt') n.textContent = props[k];
+    else if (k === 'style') n.setAttribute('style', props[k]);
+    else if (k.startsWith('on')) n.addEventListener(k.substring(2), props[k]);
+    else n.setAttribute(k, props[k]);
+  }
+  (hijos || []).forEach(h => h && n.appendChild(h));
+  return n;
+}
+function hoyLocal(){
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+function fechaCorta(iso){
+  if (!iso) return '—';
+  const p = String(iso).substring(0,10).split('-');
+  return parseInt(p[2],10) + ' ' + MESES[parseInt(p[1],10)-1];
+}
+function avisar(texto, mal){
+  const a = g('aviso');
+  a.textContent = texto;
+  a.className = 'ver' + (mal ? ' mal' : '');
+  clearTimeout(avisar.t);
+  avisar.t = setTimeout(() => { a.className = ''; }, mal ? 5000 : 2200);
+}
+function fallar(texto){
+  const e = g('error-generar');
+  e.textContent = texto; e.style.display = 'block';
+}
+function enlaceDe(codigo){ return location.origin + '/toma?c=' + codigo; }
+
+async function entrar(){
+  const u = (g('usuario').value || '').trim().toLowerCase();
+  const c = g('clave').value;
+  const err = g('acceso-error');
+  err.style.display = 'none';
+  if (!u || !c) { err.textContent = 'Ingresá tu usuario y contraseña.'; err.style.display = 'block'; return; }
+  try {
+    const { error } = await sb.auth.signInWithPassword({ email: u.includes('@') ? u : u + '@' + DOMINIO, password: c });
+    if (!error) { sessionStorage.setItem('tds-auth','ok'); arrancar(); return; }
+    if (error.status === 400) { err.textContent = 'Usuario o contraseña incorrectos.'; g('clave').value = ''; }
+    else throw error;
+  } catch(e) { err.textContent = 'Error de conexión. Intentá de nuevo.'; }
+  err.style.display = 'block';
+}
+
+async function arrancar(){
+  g('acceso').style.display = 'none';
+  g('vence').value = hoyLocal();
+  const r = await sb.from('atletas').select('*').order('nombre');
+  ATLETAS = (r && r.data) || [];
+  pintarAtajos();
+  await cargarCodigos();
+}
+
+// ── Formulario ────────────────────────────────────────────────────────────
+function elegirTipo(t){
+  TIPO = t;
+  g('tipo-atleta').classList.toggle('on', t === 'atleta');
+  g('tipo-sesion').classList.toggle('on', t === 'sesion');
+  g('form-atleta').style.display = t === 'atleta' ? 'block' : 'none';
+  g('form-sesion').style.display = t === 'sesion' ? 'block' : 'none';
+  // Un código de atleta sirve una vez y puede mandarse con días de
+  // anticipación; uno de jornada vale solo el día que se aplica.
+  const d = new Date();
+  if (t === 'atleta') d.setDate(d.getDate() + 7);
+  g('vence').value = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  g('error-generar').style.display = 'none';
+}
+
+function buscar(q, excluir){
+  const t = (q || '').trim().toLowerCase();
+  if (t.length < 2) return [];
+  return ATLETAS.filter(a => !(excluir || []).includes(a.id) &&
+    (a.nombre || '').toLowerCase().includes(t)).slice(0, 8);
+}
+function chipAtleta(a, extra){
+  const partes = [a.categoria, a.centro].filter(Boolean).join(' · ');
+  return el('button',{class:'ficha',type:'button',txt:a.nombre + (partes ? ' · ' + partes : ''),
+    onclick:extra});
+}
+
+g('buscar-atleta').addEventListener('input', () => {
+  const cont = g('sugerencias');
+  cont.textContent = '';
+  buscar(g('buscar-atleta').value).forEach(a => cont.appendChild(chipAtleta(a, () => {
+    ELEGIDO = a;
+    g('buscar-atleta').value = '';
+    cont.textContent = '';
+    pintarElegido();
+  })));
+});
+function pintarElegido(){
+  const cont = g('elegido');
+  cont.textContent = '';
+  if (!ELEGIDO) return;
+  cont.appendChild(el('button',{class:'ficha on',type:'button',txt:ELEGIDO.nombre + '  ✕',
+    onclick:() => { ELEGIDO = null; pintarElegido(); }}));
+}
+
+g('buscar-grupo').addEventListener('input', () => {
+  const cont = g('sugerencias-grupo');
+  cont.textContent = '';
+  buscar(g('buscar-grupo').value, GRUPO.map(a => a.id)).forEach(a => cont.appendChild(chipAtleta(a, () => {
+    GRUPO.push(a);
+    g('buscar-grupo').value = '';
+    cont.textContent = '';
+    pintarGrupo();
+  })));
+});
+function pintarAtajos(){
+  const cont = g('atajos-categoria');
+  cont.textContent = '';
+  const cats = [...new Set(ATLETAS.map(a => a.categoria).filter(Boolean))].sort();
+  cats.slice(0, 8).forEach(cat => cont.appendChild(el('button',{class:'btn-chico',type:'button',
+    txt:'+ ' + cat + ' (' + ATLETAS.filter(a => a.categoria === cat).length + ')',
+    onclick:() => {
+      ATLETAS.filter(a => a.categoria === cat && !GRUPO.some(x => x.id === a.id))
+             .forEach(a => GRUPO.push(a));
+      if (!g('etiqueta').value.trim()) g('etiqueta').value = cat;
+      pintarGrupo();
+    }})));
+}
+function pintarGrupo(){
+  const cont = g('grupo');
+  cont.textContent = '';
+  GRUPO.forEach(a => cont.appendChild(el('button',{class:'ficha on',type:'button',txt:a.nombre + '  ✕',
+    onclick:() => { GRUPO = GRUPO.filter(x => x.id !== a.id); pintarGrupo(); }})));
+  if (GRUPO.length) cont.appendChild(el('span',{class:'ayuda',style:'margin:0;align-self:center',
+    txt:GRUPO.length + (GRUPO.length === 1 ? ' atleta' : ' atletas')}));
+}
+
+// ── Generar ───────────────────────────────────────────────────────────────
+async function generar(){
+  g('error-generar').style.display = 'none';
+  if (TIPO === 'atleta' && !ELEGIDO) { fallar('Elegí a qué atleta.'); return; }
+  if (TIPO === 'sesion' && !GRUPO.length) { fallar('Agregá al menos un atleta a la jornada.'); return; }
+  const dia = g('vence').value || hoyLocal();
+  if (dia < hoyLocal()) { fallar('Esa fecha ya pasó.'); return; }
+
+  g('btn-generar').disabled = true;
+  try {
+    const rc = await sb.rpc('codigo_nuevo');
+    if (rc.error) throw rc.error;
+    // Vale hasta el final del día elegido, en hora local.
+    const fin = new Date(dia + 'T23:59:59');
+    const fila = {
+      codigo: rc.data, tipo: TIPO, prueba: 'stroop',
+      vence: fin.toISOString(),
+      aplicada_por: g('aplica').value.trim() || null,
+      // Un código de atleta se gasta al abrir: dos entradas, una por si
+      // entra por error. Uno de jornada recorre al grupo, así que no se
+      // limita por aperturas sino por el día.
+      max_aperturas: TIPO === 'atleta' ? 2 : null
+    };
+    if (TIPO === 'atleta') {
+      fila.atleta_id = ELEGIDO.id;
+      fila.etiqueta = g('etiqueta').value.trim() || ELEGIDO.nombre;
+    } else {
+      fila.plantel = GRUPO.map(a => a.id);
+      fila.etiqueta = g('etiqueta').value.trim() || 'Jornada';
+    }
+    const r = await sb.from('accesos').insert([fila]).select().single();
+    if (r.error) throw r.error;
+    CODIGOS.unshift(r.data);
+    mostrarRecien(r.data);
+    pintarTabla();
+    avisar('Código generado');
+    if (TIPO === 'atleta') { ELEGIDO = null; pintarElegido(); }
+    else { GRUPO = []; pintarGrupo(); g('etiqueta').value = ''; }
+  } catch(e) {
+    fallar('No se pudo generar el código. ' + (e.message || ''));
+    console.error(e);
+  } finally { g('btn-generar').disabled = false; }
+}
+
+// ── El QR ─────────────────────────────────────────────────────────────────
+// Se dibuja siempre negro sobre blanco, incluso en modo oscuro: un QR con los
+// colores invertidos muchos lectores no lo leen.
+function dibujarQR(texto){
+  const caja = el('div',{class:'qr-caja'});
+  if (typeof qrcode !== 'function') {
+    caja.appendChild(el('div',{style:'font-size:12px;color:#000;width:168px',
+      txt:'No se pudo dibujar el QR. Dictá el código.'}));
+    return caja;
+  }
+  const q = qrcode(0, 'M');
+  q.addData(texto);
+  q.make();
+  const n = q.getModuleCount();
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox', '0 0 ' + n + ' ' + n);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', 'Código QR de la toma');
+  for (let f = 0; f < n; f++) for (let c = 0; c < n; c++) {
+    if (!q.isDark(f, c)) continue;
+    const r = document.createElementNS('http://www.w3.org/2000/svg','rect');
+    r.setAttribute('x', c); r.setAttribute('y', f);
+    r.setAttribute('width', 1); r.setAttribute('height', 1);
+    r.setAttribute('fill', '#000');
+    svg.appendChild(r);
+  }
+  caja.appendChild(svg);
+  return caja;
+}
+
+function tarjetaEntrega(a){
+  const enlace = enlaceDe(a.codigo);
+  const cuantos = a.tipo === 'sesion' ? (a.plantel || []).length : 1;
+  return el('div',{class:'entrega'},[
+    dibujarQR(enlace),
+    el('div',{class:'entrega-datos'},[
+      el('div',{class:'codigo-grande',txt:a.codigo}),
+      el('div',{class:'codigo-sub',txt:(a.etiqueta || '') + ' · ' +
+        (a.tipo === 'atleta' ? 'un atleta, una toma' : cuantos + ' atletas, toda la jornada') +
+        ' · vence el ' + fechaCorta(a.vence)}),
+      el('div',{class:'enlace',txt:enlace}),
+      el('div',{class:'acciones no-imprimir'},[
+        el('button',{class:'btn-chico',txt:'Copiar código',onclick:() => copiar(a.codigo, 'Código copiado')}),
+        el('button',{class:'btn-chico',txt:'Copiar enlace',onclick:() => copiar(enlace, 'Enlace copiado')}),
+        el('button',{class:'btn-chico',txt:'Compartir',onclick:() => compartir(a, enlace)}),
+        el('button',{class:'btn-chico',txt:'Imprimir',onclick:() => window.print()})
+      ])
+    ])
+  ]);
+}
+
+function mostrarRecien(a){
+  const cont = g('recien');
+  cont.textContent = '';
+  cont.style.display = 'block';
+  cont.appendChild(el('div',{class:'tarjeta'},[
+    el('div',{class:'tarjeta-cab'},[ el('h2',{txt:'Listo, mandá esto'}) ]),
+    tarjetaEntrega(a)
+  ]));
+  cont.scrollIntoView({ behavior:'smooth', block:'nearest' });
+}
+
+async function copiar(texto, aviso){
+  try {
+    await navigator.clipboard.writeText(texto);
+    avisar(aviso);
+  } catch(e) {
+    // Sin permiso de portapapeles: se selecciona para copiar a mano.
+    const t = el('textarea',{style:'position:fixed;opacity:0'});
+    t.value = texto;
+    document.body.appendChild(t); t.select();
+    try { document.execCommand('copy'); avisar(aviso); }
+    catch(e2) { avisar('No se pudo copiar; copialo a mano.', true); }
+    document.body.removeChild(t);
+  }
+}
+async function compartir(a, enlace){
+  const texto = 'Prueba de ' + (a.etiqueta || 'Stroop') + '\nCódigo: ' + a.codigo + '\n' + enlace;
+  if (navigator.share) { try { await navigator.share({ text: texto }); return; } catch(e) { return; } }
+  copiar(texto, 'Copiado para pegar donde quieras');
+}
+
+// ── Lista ─────────────────────────────────────────────────────────────────
+async function cargarCodigos(){
+  const r = await sb.from('accesos').select('*').order('created_at', { ascending: false }).limit(60);
+  CODIGOS = (r && r.data) || [];
+  pintarTabla();
+}
+
+function estadoDe(a){
+  if (a.anulado) return { lbl:'Anulado', color:'var(--ink3)' };
+  if (a.consumido_en) return { lbl:'Usado', color:'var(--bien)' };
+  if (new Date(a.vence) < new Date()) return { lbl:'Vencido', color:'var(--ink3)' };
+  if (a.aperturas > 0) return { lbl:'Abierto', color:'var(--serio)' };
+  return { lbl:'Sin usar', color:'var(--marca-fuerte)' };
+}
+
+function pintarTabla(){
+  const cont = g('tabla-codigos');
+  cont.textContent = '';
+  if (!CODIGOS.length) {
+    cont.appendChild(el('div',{class:'vacio',txt:'Todavía no generaste ningún código.'}));
+    return;
+  }
+  const cuerpo = el('tbody');
+  CODIGOS.forEach(a => {
+    const est = estadoDe(a);
+    const vivo = !a.anulado && !a.consumido_en && new Date(a.vence) >= new Date();
+    const fila = el('tr');
+    fila.appendChild(el('td',null,[ el('span',{class:'mono',txt:a.codigo}) ]));
+    fila.appendChild(el('td',{txt:a.etiqueta || '—'}));
+    fila.appendChild(el('td',{txt:a.tipo === 'atleta' ? 'Un atleta' :
+      (a.plantel || []).length + ' atletas'}));
+    fila.appendChild(el('td',null,[ el('span',{class:'chapa',
+      style:'color:' + est.color + ';border:1px solid ' + est.color, txt:est.lbl}) ]));
+    fila.appendChild(el('td',{style:'color:var(--ink3);font-size:13px',txt:fechaCorta(a.vence)}));
+    const acc = el('td',{class:'no-imprimir'});
+    if (vivo) {
+      acc.appendChild(el('button',{class:'btn-chico',txt:'Ver QR',
+        onclick:() => mostrarRecien(a)}));
+      acc.appendChild(el('button',{class:'btn-chico peligro',style:'margin-left:5px',txt:'Anular',
+        onclick:() => anular(a)}));
+    }
+    fila.appendChild(acc);
+    cuerpo.appendChild(fila);
+  });
+  cont.appendChild(el('div',{class:'tabla-scroll'},[
+    el('table',{class:'lista'},[
+      el('thead',null,[ el('tr',null,[
+        el('th',{txt:'Código'}), el('th',{txt:'Para'}), el('th',{txt:'Alcance'}),
+        el('th',{txt:'Estado'}), el('th',{txt:'Vence'}), el('th',{class:'no-imprimir',txt:''})
+      ]) ]),
+      cuerpo
+    ])
+  ]));
+}
+
+async function anular(a){
+  if (!confirm('¿Anular el código ' + a.codigo + '? Deja de servir en el acto.')) return;
+  const r = await sb.from('accesos').update({ anulado: true }).eq('id', a.id);
+  if (r.error) { avisar('No se pudo anular.', true); return; }
+  a.anulado = true;
+  pintarTabla();
+  avisar('Código anulado');
+}
+
+(async function(){
+  const { data } = await sb.auth.getSession();
+  if (data && data.session && sessionStorage.getItem('tds-auth') === 'ok') arrancar();
+})();
+</script>
+</body>
+</html>
