@@ -20,6 +20,10 @@
     {
       "source": "/prearranque",
       "destination": "/prearranque.html"
+    },
+    {
+      "source": "/toma",
+      "destination": "/toma.html"
     }
   ],
   "redirects": [

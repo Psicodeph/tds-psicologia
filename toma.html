@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Toma de prueba</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/assets/icono.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  color-scheme: light;
+  --marca:#1aa8e0; --marca-fuerte:#0b7fae; --marca-suave:#e8f6fd;
+  --plano:#f9f9f7; --superficie:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --ink3:#898781;
+  --linea:#e1e0d9; --eje:#c3c2b7; --borde:rgba(11,11,11,.10);
+  --critico:#b3261e; --bien:#0F6E56; --radio:14px;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme: dark;
+    --plano:#0d0d0d; --superficie:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --ink3:#898781;
+    --linea:#2c2c2a; --eje:#383835; --borde:rgba(255,255,255,.10);
+    --marca:#4FC3F0; --marca-fuerte:#7fd4f5; --marca-suave:#10303d;
+    --critico:#e05a52; --bien:#49c79b;
+  }
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--plano);color:var(--ink);font-family:'Nunito','Segoe UI',system-ui,sans-serif;
+     font-size:17px;line-height:1.55;-webkit-text-size-adjust:100%;
+     padding:env(safe-area-inset-top) 0 calc(24px + env(safe-area-inset-bottom))}
+.envoltura{max-width:620px;margin:0 auto;padding:20px 18px}
+
+.cab{display:flex;align-items:center;gap:11px;margin-bottom:22px}
+.cab img{width:34px}
+.cab-nom{font-size:16px;font-weight:900;line-height:1.15}
+.cab-rol{font-size:12.5px;color:var(--ink2);font-weight:600}
+
+.tarjeta{background:var(--superficie);border:1px solid var(--borde);border-radius:var(--radio);padding:22px;margin-bottom:16px}
+h1{font-size:23px;font-weight:900;line-height:1.25;margin-bottom:6px}
+h2{font-size:12px;font-weight:800;color:var(--marca-fuerte);text-transform:uppercase;letter-spacing:.8px;margin-bottom:12px}
+p.ayuda{font-size:15px;color:var(--ink2);margin-bottom:16px}
+label{display:block;font-size:13px;font-weight:800;color:var(--ink2);margin-bottom:5px}
+.campo{width:100%;background:var(--plano);border:1.5px solid var(--eje);border-radius:11px;
+       padding:13px 15px;font-size:17px;font-weight:600;color:var(--ink);font-family:inherit;
+       outline:none;color-scheme:inherit}
+.campo:focus{border-color:var(--marca)}
+#codigo{text-transform:uppercase;letter-spacing:4px;font-size:25px;font-weight:900;text-align:center}
+.boton{width:100%;background:var(--marca);color:#fff;border:none;border-radius:12px;padding:17px;
+       font-size:18px;font-weight:800;cursor:pointer;font-family:inherit;margin-top:14px}
+.boton:disabled{opacity:.45;cursor:default}
+.boton.suave{background:var(--superficie);color:var(--ink2);border:1.5px solid var(--borde)}
+.error{color:var(--critico);font-size:15px;font-weight:700;margin-top:12px;display:none}
+
+.quien{background:var(--marca-suave);border:1px solid var(--marca);border-radius:12px;padding:15px 17px;margin-bottom:18px}
+.quien-nom{font-size:19px;font-weight:900}
+.quien-sub{font-size:13.5px;color:var(--ink2);font-weight:600}
+.lista-atletas{display:flex;flex-direction:column;gap:9px}
+.atleta-btn{width:100%;text-align:left;background:var(--plano);border:1.5px solid var(--borde);
+            border-radius:11px;padding:14px 16px;font-family:inherit;cursor:pointer;color:var(--ink)}
+.atleta-btn:hover{border-color:var(--marca)}
+.atleta-btn.hecho{opacity:.5}
+.atleta-nom{font-size:16.5px;font-weight:800}
+.atleta-sub{font-size:13px;color:var(--ink3);font-weight:600}
+
+/* Cronómetro */
+.reloj{text-align:center;padding:14px 0 6px}
+.reloj-lamina{font-size:13px;font-weight:800;color:var(--marca-fuerte);text-transform:uppercase;letter-spacing:1px}
+.reloj-titulo{font-size:26px;font-weight:900;margin:3px 0 14px}
+.reloj-num{font-size:94px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-3px}
+.reloj-num.poco{color:var(--critico)}
+.reloj-pie{font-size:14.5px;color:var(--ink2);font-weight:700;margin-top:8px}
+.aro{width:100%;height:9px;background:var(--linea);border-radius:5px;overflow:hidden;margin-top:18px}
+.aro span{display:block;height:100%;background:var(--marca);width:100%}
+.pasos{display:flex;gap:7px;justify-content:center;margin-top:18px}
+.paso{width:10px;height:10px;border-radius:50%;background:var(--linea)}
+.paso.hecha{background:var(--bien)}
+.paso.ahora{background:var(--marca);transform:scale(1.4)}
+
+.consigna{background:var(--plano);border-left:4px solid var(--marca);border-radius:0 10px 10px 0;
+          padding:14px 16px;margin:16px 0;font-size:16px;line-height:1.6}
+.carga-lamina{border:1px solid var(--borde);border-radius:12px;padding:15px;margin-bottom:12px}
+.carga-lamina h3{font-size:15.5px;font-weight:800;margin-bottom:3px}
+.carga-lamina .lam-sub{font-size:13px;color:var(--ink3);font-weight:600;margin-bottom:11px}
+.par{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.invalida{display:flex;align-items:flex-start;gap:10px;font-size:15px;font-weight:700;
+          color:var(--critico);cursor:pointer;margin-top:8px}
+.invalida input{width:19px;height:19px;accent-color:var(--critico);cursor:pointer;flex-shrink:0;margin-top:2px}
+.resultado{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--linea);font-size:15.5px}
+.resultado:last-child{border-bottom:none}
+.resultado b{font-weight:800}
+.listo{text-align:center;padding:30px 10px}
+.listo-tilde{font-size:56px;line-height:1}
+.oculto{display:none}
+</style>
+</head>
+<body>
+<div class="envoltura">
+  <div class="cab">
+    <img src="/assets/icono.png" alt="">
+    <div>
+      <div class="cab-nom">Melany Ordóñez</div>
+      <div class="cab-rol">Psicología del Deporte</div>
+    </div>
+  </div>
+
+  <!-- 1. Código -->
+  <div class="tarjeta" id="p-codigo">
+    <h1>Toma de prueba</h1>
+    <p class="ayuda">Escribí el código que te pasaron.</p>
+    <input type="text" class="campo" id="codigo" maxlength="8" autocomplete="off"
+           autocapitalize="characters" spellcheck="false" inputmode="text" placeholder="········">
+    <button class="boton" id="btn-entrar">Entrar</button>
+    <div class="error" id="error-codigo"></div>
+  </div>
+
+  <!-- 2. Elegir atleta (solo códigos de sesión) -->
+  <div class="tarjeta oculto" id="p-lista">
+    <h2 id="lista-etiqueta">Elegí a quién le tomás la prueba</h2>
+    <div class="lista-atletas" id="lista-atletas"></div>
+  </div>
+
+  <!-- 3. Confirmar datos -->
+  <div class="tarjeta oculto" id="p-datos">
+    <h2>Antes de empezar</h2>
+    <h1 id="datos-nombre"></h1>
+    <p class="ayuda">Revisá que los datos estén bien. Si hay algo que corregir, cambialo acá.</p>
+    <div style="margin-bottom:13px">
+      <label for="d-nombre">Nombre completo</label>
+      <input type="text" class="campo" id="d-nombre" autocomplete="off">
+    </div>
+    <div style="margin-bottom:13px">
+      <label for="d-nacimiento">Fecha de nacimiento</label>
+      <input type="date" class="campo" id="d-nacimiento">
+    </div>
+    <div>
+      <label for="d-aplica">¿Quién está aplicando la prueba?</label>
+      <input type="text" class="campo" id="d-aplica" autocomplete="off" placeholder="Tu nombre">
+    </div>
+    <button class="boton" id="btn-a-instrucciones">Continuar</button>
+  </div>
+
+  <!-- 4. Instrucciones -->
+  <div class="tarjeta oculto" id="p-instrucciones">
+    <h2>Cómo se aplica</h2>
+    <h1>Stroop · tres láminas de 45 segundos</h1>
+    <p class="ayuda">El atleta lee de la hoja impresa. Esta pantalla solo lleva el tiempo.</p>
+    <div class="consigna" id="texto-instrucciones"></div>
+    <p class="ayuda" style="margin-bottom:0"><b>Importante:</b> las tres láminas van seguidas, sin
+      pausa para anotar. Marcá en tu hoja hasta dónde llegó y los errores de cada una, y al final
+      los cargás todos juntos. Si la toma se interrumpe, no sirve: hay que rehacerla entera con
+      otro código.</p>
+    <button class="boton" id="btn-empezar">Empezar</button>
+  </div>
+
+  <!-- 5. Cronómetro -->
+  <div class="tarjeta oculto" id="p-reloj">
+    <div class="reloj">
+      <div class="reloj-lamina" id="reloj-lamina"></div>
+      <div class="reloj-titulo" id="reloj-titulo"></div>
+      <div class="reloj-num" id="reloj-num">45</div>
+      <div class="reloj-pie" id="reloj-pie"></div>
+      <div class="aro"><span id="aro"></span></div>
+      <div class="pasos" id="pasos"></div>
+    </div>
+    <button class="boton" id="btn-reloj"></button>
+  </div>
+
+  <!-- 6. Carga de los seis números -->
+  <div class="tarjeta oculto" id="p-carga">
+    <h2>Resultados</h2>
+    <h1>Cargá lo que anotaste</h1>
+    <p class="ayuda">Por cada lámina, hasta qué ítem llegó y cuántos errores cometió.</p>
+    <div id="carga-laminas"></div>
+    <label class="invalida">
+      <input type="checkbox" id="chk-invalida">
+      <span>La toma no es válida (no entendió la consigna, se interrumpió, no colaboró…)</span>
+    </label>
+    <div id="caja-motivo" class="oculto" style="margin-top:11px">
+      <label for="motivo">¿Qué pasó?</label>
+      <input type="text" class="campo" id="motivo" autocomplete="off">
+    </div>
+    <button class="boton" id="btn-enviar">Enviar</button>
+    <div class="error" id="error-enviar"></div>
+  </div>
+
+  <!-- 7. Listo -->
+  <div class="tarjeta oculto" id="p-listo">
+    <div class="listo">
+      <div class="listo-tilde">✓</div>
+      <h1 style="margin-top:10px">Enviado</h1>
+      <p class="ayuda" id="listo-texto"></p>
+    </div>
+    <div id="listo-resultados"></div>
+    <button class="boton suave oculto" id="btn-otro">Tomar a otro atleta</button>
+  </div>
+</div>
+
+<script>
+const { createClient } = supabase;
+const sb = createClient(
+  'https://esbmtenfcjbrrocrnfep.supabase.co',
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzYm10ZW5mY2picnJvY3JuZmVwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA1MTIxNjcsImV4cCI6MjA5NjA4ODE2N30.9N-xdmGwcuUF3EBYsjB4bEMeWbXVjmWZbizIeUudEkA',
+  { auth: { persistSession: false, autoRefreshToken: false } }
+);
+
+// ── El Stroop de Golden ───────────────────────────────────────────────────
+// Tres láminas, 45 segundos cada una. El puntaje es la cantidad de aciertos:
+// hasta dónde llegó menos los errores.
+const VENTANA = 45;
+const LAMINAS = [
+  { k:'P',  nombre:'Palabras',      sub:'Lámina 1 · lee las palabras',
+    consigna:'Lee en voz alta los nombres de los colores, por columnas, lo más rápido que puedas. Si te equivocás, te corrijo y seguís.' },
+  { k:'C',  nombre:'Colores',       sub:'Lámina 2 · nombra los colores',
+    consigna:'Decí en voz alta el color de cada grupo de X, por columnas, lo más rápido que puedas.' },
+  { k:'PC', nombre:'Palabra-color', sub:'Lámina 3 · el color de la tinta',
+    consigna:'Decí el COLOR DE LA TINTA con que está escrita cada palabra, no la palabra. Lo más rápido que puedas.' }
+];
+
+// Interferencia de Golden: se compara lo que hizo en la tercera lámina contra
+// lo que se esperaría de él según su desempeño en las dos primeras.
+function puntuar(laminas){
+  const ac = {};
+  LAMINAS.forEach(l => {
+    const d = laminas[l.k] || {};
+    ac[l.k] = Math.max(0, (Number(d.alcanzados) || 0) - (Number(d.errores) || 0));
+  });
+  const suma = ac.P + ac.C;
+  const esperado = suma > 0 ? (ac.P * ac.C) / suma : 0;
+  return {
+    aciertos: ac,
+    pc_esperado: Math.round(esperado * 100) / 100,
+    interferencia: Math.round((ac.PC - esperado) * 100) / 100
+  };
+}
+
+let ACCESO = null, CODIGO = '', ATLETA = null, LAMINA = 0, TIEMPOS = {}, HECHOS = {};
+
+function g(id){ return document.getElementById(id); }
+function ver(id){
+  ['p-codigo','p-lista','p-datos','p-instrucciones','p-reloj','p-carga','p-listo']
+    .forEach(x => g(x).classList.toggle('oculto', x !== id));
+  window.scrollTo(0, 0);
+}
+function el(tag, props, hijos){
+  const n = document.createElement(tag);
+  if (props) for (const k in props) {
+    if (k === 'txt') n.textContent = props[k];
+    else if (k === 'style') n.setAttribute('style', props[k]);
+    else if (k.startsWith('on')) n.addEventListener(k.substring(2), props[k]);
+    else n.setAttribute(k, props[k]);
+  }
+  (hijos || []).forEach(h => h && n.appendChild(h));
+  return n;
+}
+function fallar(caja, texto){
+  const e = g(caja);
+  e.textContent = texto;
+  e.style.display = 'block';
+}
+const MOTIVOS = {
+  inexistente: 'Ese código no existe. Revisalo y volvé a intentar.',
+  vencido:     'El código venció. Pedí uno nuevo.',
+  anulado:     'Ese código fue dado de baja. Pedí uno nuevo.',
+  usado:       'Ese código ya se usó para una toma. Pedí uno nuevo.',
+  gastado:     'Ese código ya se abrió las veces permitidas. Pedí uno nuevo.',
+  fuera_de_alcance: 'Ese atleta no corresponde a este código.'
+};
+
+// ── Entrar ────────────────────────────────────────────────────────────────
+async function entrar(){
+  const c = (g('codigo').value || '').trim().toUpperCase();
+  g('error-codigo').style.display = 'none';
+  if (c.length < 4) { fallar('error-codigo', 'Escribí el código completo.'); return; }
+  g('btn-entrar').disabled = true;
+  try {
+    const { data, error } = await sb.rpc('abrir_acceso', { p_codigo: c });
+    if (error) throw error;
+    if (!data || !data.ok) { fallar('error-codigo', MOTIVOS[data && data.motivo] || 'No se pudo entrar.'); return; }
+    CODIGO = c; ACCESO = data;
+    if (data.aplicada_por) g('d-aplica').value = data.aplicada_por;
+    if (data.tipo === 'sesion') pintarLista();
+    else elegirAtleta((data.atletas || [])[0]);
+  } catch(e) {
+    fallar('error-codigo', 'No hay conexión. Revisá el internet y volvé a intentar.');
+    console.error(e);
+  } finally { g('btn-entrar').disabled = false; }
+}
+
+function pintarLista(){
+  g('lista-etiqueta').textContent = ACCESO.etiqueta || 'Elegí a quién le tomás la prueba';
+  const cont = g('lista-atletas');
+  cont.textContent = '';
+  (ACCESO.atletas || []).forEach(a => {
+    const hecho = !!HECHOS[a.id];
+    cont.appendChild(el('button',{class:'atleta-btn' + (hecho ? ' hecho' : ''),type:'button',
+      onclick:() => elegirAtleta(a)},[
+      el('div',{class:'atleta-nom',txt:a.nombre}),
+      el('div',{class:'atleta-sub',txt:[a.categoria, a.posicion].filter(Boolean).join(' · ') +
+        (hecho ? (a.categoria || a.posicion ? ' · ' : '') + 'ya tomada' : '')})
+    ]));
+  });
+  ver('p-lista');
+}
+
+function elegirAtleta(a){
+  if (!a) { fallar('error-codigo', 'El código no tiene atleta asignado.'); return; }
+  ATLETA = a;
+  g('datos-nombre').textContent = a.nombre;
+  g('d-nombre').value = a.nombre || '';
+  g('d-nacimiento').value = (a.fecha_nacimiento || '').substring(0, 10);
+  ver('p-datos');
+}
+
+function aInstrucciones(){
+  const caja = g('texto-instrucciones');
+  caja.textContent = '';
+  LAMINAS.forEach((l, i) => caja.appendChild(el('div',{style: i ? 'margin-top:11px' : ''},[
+    el('b',{txt:l.nombre + ': '}), document.createTextNode(l.consigna)
+  ])));
+  ver('p-instrucciones');
+}
+
+// ── Cronómetro ────────────────────────────────────────────────────────────
+// El tiempo se cuenta contra el reloj del sistema, no sumando intervalos:
+// un setInterval se atrasa y 45 segundos tienen que ser 45.
+let temporizador = null, finaliza = 0, corriendo = false, candado = null;
+
+function pintarPasos(){
+  const cont = g('pasos');
+  cont.textContent = '';
+  LAMINAS.forEach((l, i) => cont.appendChild(el('div',{
+    class:'paso' + (i < LAMINA ? ' hecha' : i === LAMINA ? ' ahora' : '')})));
+}
+
+function prepararLamina(){
+  const l = LAMINAS[LAMINA];
+  g('reloj-lamina').textContent = 'Lámina ' + (LAMINA + 1) + ' de ' + LAMINAS.length;
+  g('reloj-titulo').textContent = l.nombre;
+  g('reloj-num').textContent = String(VENTANA);
+  g('reloj-num').classList.remove('poco');
+  g('reloj-pie').textContent = l.sub;
+  g('aro').style.width = '100%';
+  g('btn-reloj').textContent = 'Arrancar ' + l.nombre.toLowerCase();
+  g('btn-reloj').disabled = false;
+  pintarPasos();
+  ver('p-reloj');
+}
+
+async function arrancar(){
+  if (corriendo) return;
+  corriendo = true;
+  g('btn-reloj').disabled = true;
+  g('btn-reloj').textContent = 'Corriendo…';
+  g('reloj-pie').textContent = 'Que no pare hasta el pitido.';
+  try { if (navigator.wakeLock) candado = await navigator.wakeLock.request('screen'); } catch(e) {}
+  const arranque = Date.now();
+  finaliza = arranque + VENTANA * 1000;
+  temporizador = setInterval(() => {
+    const resta = Math.max(0, finaliza - Date.now());
+    const seg = Math.ceil(resta / 1000);
+    g('reloj-num').textContent = String(seg);
+    g('reloj-num').classList.toggle('poco', seg <= 5);
+    g('aro').style.width = (resta / (VENTANA * 1000) * 100) + '%';
+    if (resta <= 0) terminarLamina(arranque);
+  }, 100);
+}
+
+function terminarLamina(arranque){
+  clearInterval(temporizador);
+  corriendo = false;
+  TIEMPOS[LAMINAS[LAMINA].k] = { inicio: new Date(arranque).toISOString(),
+                                 duracion_real_ms: Date.now() - arranque };
+  if (candado) { try { candado.release(); } catch(e) {} candado = null; }
+  pitar();
+  if (navigator.vibrate) try { navigator.vibrate([220, 90, 220]); } catch(e) {}
+  LAMINA++;
+  if (LAMINA < LAMINAS.length) {
+    prepararLamina();
+    g('reloj-pie').textContent = 'Listo. Marcá en tu hoja y seguí cuando esté preparado.';
+  } else {
+    pintarCarga();
+  }
+}
+
+// Un pitido sin archivo de audio, para que la página no dependa de nada.
+function pitar(){
+  try {
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ac.createOscillator(), vol = ac.createGain();
+    osc.frequency.value = 880; osc.type = 'sine';
+    vol.gain.setValueAtTime(0.0001, ac.currentTime);
+    vol.gain.exponentialRampToValueAtTime(0.35, ac.currentTime + 0.02);
+    vol.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.7);
+    osc.connect(vol); vol.connect(ac.destination);
+    osc.start(); osc.stop(ac.currentTime + 0.75);
+  } catch(e) {}
+}
+
+function botonReloj(){ arrancar(); }
+
+// ── Carga ─────────────────────────────────────────────────────────────────
+function pintarCarga(){
+  const cont = g('carga-laminas');
+  cont.textContent = '';
+  LAMINAS.forEach(l => {
+    cont.appendChild(el('div',{class:'carga-lamina'},[
+      el('h3',{txt:l.nombre}),
+      el('div',{class:'lam-sub',txt:l.sub}),
+      el('div',{class:'par'},[
+        el('div',null,[ el('label',{for:'in-' + l.k,txt:'Hasta qué ítem llegó'}),
+          el('input',{type:'number',class:'campo',id:'in-' + l.k,min:'0',max:'200',inputmode:'numeric'}) ]),
+        el('div',null,[ el('label',{for:'er-' + l.k,txt:'Errores'}),
+          el('input',{type:'number',class:'campo',id:'er-' + l.k,min:'0',max:'200',inputmode:'numeric',value:'0'}) ])
+      ])
+    ]));
+  });
+  ver('p-carga');
+}
+
+function leerLaminas(){
+  const out = {};
+  LAMINAS.forEach(l => {
+    out[l.k] = { alcanzados: Number(g('in-' + l.k).value) || 0,
+                 errores: Number(g('er-' + l.k).value) || 0 };
+  });
+  return out;
+}
+
+async function enviar(){
+  g('error-enviar').style.display = 'none';
+  const invalida = g('chk-invalida').checked;
+  const laminas = leerLaminas();
+  if (!invalida) {
+    for (const l of LAMINAS) {
+      const d = laminas[l.k];
+      if (!d.alcanzados) { fallar('error-enviar', 'Falta cuántos ítems alcanzó en ' + l.nombre + '.'); return; }
+      if (d.errores > d.alcanzados) {
+        fallar('error-enviar', 'En ' + l.nombre + ' hay más errores que ítems alcanzados.'); return; }
+    }
+  }
+  if (invalida && !g('motivo').value.trim()) {
+    fallar('error-enviar', 'Escribí qué pasó, aunque sea en pocas palabras.'); return; }
+
+  const puntajes = puntuar(laminas);
+  const declarado = {};
+  const nom = g('d-nombre').value.trim(), nac = g('d-nacimiento').value;
+  if (nom && nom !== ATLETA.nombre) declarado.nombre = nom;
+  if (nac && nac !== (ATLETA.fecha_nacimiento || '').substring(0, 10)) declarado.fecha_nacimiento = nac;
+
+  const datos = {
+    version: 'golden', modo: 'examinador', ventana_seg: VENTANA,
+    laminas, aciertos: puntajes.aciertos,
+    pc_esperado: puntajes.pc_esperado, interferencia: puntajes.interferencia,
+    tiempos: TIEMPOS
+  };
+  if (Object.keys(declarado).length) datos.datos_declarados = declarado;
+
+  g('btn-enviar').disabled = true;
+  g('btn-enviar').textContent = 'Enviando…';
+  try {
+    const { data, error } = await sb.rpc('guardar_prueba', {
+      p_codigo: CODIGO, p_atleta_id: ATLETA.id, p_datos: datos,
+      p_aplicada_por: g('d-aplica').value.trim() || null,
+      p_invalida: invalida, p_motivo_invalidez: invalida ? g('motivo').value.trim() : null
+    });
+    if (error) throw error;
+    if (!data || !data.ok) { fallar('error-enviar', MOTIVOS[data && data.motivo] || 'No se pudo guardar.'); return; }
+    HECHOS[ATLETA.id] = true;
+    mostrarListo(puntajes, invalida);
+  } catch(e) {
+    fallar('error-enviar', 'No se pudo enviar. Revisá el internet; los datos siguen acá, probá de nuevo.');
+    console.error(e);
+  } finally {
+    g('btn-enviar').disabled = false;
+    g('btn-enviar').textContent = 'Enviar';
+  }
+}
+
+function mostrarListo(p, invalida){
+  g('listo-texto').textContent = invalida
+    ? 'Quedó registrada como no válida, con el motivo. Eso también es información.'
+    : 'La prueba de ' + ATLETA.nombre + ' quedó guardada.';
+  const cont = g('listo-resultados');
+  cont.textContent = '';
+  if (!invalida) {
+    const filas = [['Palabras', p.aciertos.P], ['Colores', p.aciertos.C],
+                   ['Palabra-color', p.aciertos.PC], ['Interferencia', p.interferencia]];
+    filas.forEach(([lbl, v]) => cont.appendChild(el('div',{class:'resultado'},[
+      el('span',{txt:lbl}), el('b',{txt:String(v)})
+    ])));
+  }
+  const otro = g('btn-otro');
+  otro.classList.toggle('oculto', ACCESO.tipo !== 'sesion');
+  ver('p-listo');
+}
+
+function otroAtleta(){
+  ATLETA = null; LAMINA = 0; TIEMPOS = {};
+  g('chk-invalida').checked = false;
+  g('motivo').value = '';
+  g('caja-motivo').classList.add('oculto');
+  pintarLista();
+}
+
+g('btn-entrar').addEventListener('click', entrar);
+g('codigo').addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
+g('btn-a-instrucciones').addEventListener('click', aInstrucciones);
+g('btn-empezar').addEventListener('click', () => { LAMINA = 0; TIEMPOS = {}; prepararLamina(); });
+g('btn-reloj').addEventListener('click', botonReloj);
+g('btn-enviar').addEventListener('click', enviar);
+g('btn-otro').addEventListener('click', otroAtleta);
+g('chk-invalida').addEventListener('change', () => {
+  g('caja-motivo').classList.toggle('oculto', !g('chk-invalida').checked);
+});
+
+// Si se interrumpe una lámina en curso, no se retoma: hay que rehacerla.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && corriendo) {
+    clearInterval(temporizador);
+    corriendo = false;
+    g('reloj-pie').textContent = 'Se interrumpió. Esta lámina hay que repetirla.';
+    g('btn-reloj').textContent = 'Repetir ' + LAMINAS[LAMINA].nombre.toLowerCase();
+    g('btn-reloj').disabled = false;
+  }
+});
+
+// El QR trae el código dentro del enlace.
+const enlace = new URLSearchParams(location.search).get('c');
+if (enlace) {
+  g('codigo').value = enlace.toUpperCase().substring(0, 8);
+  entrar();
+}
+</script>
+</body>
+</html>
