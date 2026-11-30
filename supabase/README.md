@@ -17,6 +17,7 @@ del archivo, para encontrarlas después.
 | `10_pruebas_invalidas.sql` | Permite marcar inválida cualquier prueba y limpia los valores internos | Después de publicar |
 | `11_atletas_repetidos.sql` | Lista atletas que podrían ser la misma persona, con la consulta lista para unirlos | Cuando aparezcan repetidos |
 | `12_comparar_antes_de_unir.sql` | Muestra el historial de dos atletas lado a lado antes de unirlos | Antes de cada unión |
+| `15_analisis_historico.sql` | Números del histórico para la propuesta 2027: alcance, perfil Loehr, escalas cognitivas, evolución, prearranque. Solo lectura | Cuando se necesiten los datos |
 
 Todas se pueden ejecutar más de una vez sin duplicar ni perder datos.
 La tabla `perfiles` no se toca nunca: queda como respaldo de lo original.
