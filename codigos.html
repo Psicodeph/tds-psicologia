@@ -71,6 +71,7 @@ label{display:block;font-size:12.5px;font-weight:800;color:var(--ink2);margin-bo
 .ficha{background:var(--plano);border:1.5px solid var(--borde);border-radius:20px;padding:8px 15px;font-family:inherit;font-size:14.5px;font-weight:700;color:var(--ink2);cursor:pointer;white-space:nowrap}
 .ficha:hover{background:var(--marca-suave);color:var(--marca-fuerte)}
 .ficha.on{background:var(--marca);border-color:var(--marca);color:#fff}
+.ficha.nueva{border-style:dashed;color:var(--marca-fuerte)}
 .btn-chico{background:var(--superficie);border:1px solid var(--borde);border-radius:8px;padding:7px 13px;font-family:inherit;font-size:13.5px;font-weight:700;color:var(--ink2);cursor:pointer;white-space:nowrap}
 .btn-chico:hover{background:var(--plano);border-color:var(--marca);color:var(--marca-fuerte)}
 .btn-chico.peligro{color:var(--critico);border-color:rgba(208,59,59,.4)}
@@ -147,10 +148,14 @@ table.lista tr:last-child td{border-bottom:none}
   <div class="tarjeta no-imprimir">
     <div class="tarjeta-cab"><h2>Generar un código</h2></div>
     <div class="ayuda">El código y el QR son lo mismo: el QR lleva el código adentro de un enlace.
-      Mandá el QR si lo pueden escanear, y si no, dictá el código. No tiene I, L, O, U, 0 ni 1,
-      justamente para que no haya dudas al dictarlo.</div>
+      Mandá el QR si lo pueden escanear, y si no, dictá el código.</div>
 
+    <div class="fichas" style="margin-bottom:8px">
+      <span class="ayuda" style="margin:0;align-self:center">Prueba</span>
+      <div class="fichas" id="pruebas"></div>
+    </div>
     <div class="fichas" style="margin-bottom:16px">
+      <span class="ayuda" style="margin:0;align-self:center">Para</span>
       <button class="ficha on" id="tipo-atleta" type="button" onclick="elegirTipo('atleta')">Un atleta</button>
       <button class="ficha" id="tipo-sesion" type="button" onclick="elegirTipo('sesion')">Una jornada</button>
     </div>
@@ -232,7 +237,10 @@ const sb = createClient(
 );
 const DOMINIO = 'tds.example.com';
 
-let ATLETAS = [], CODIGOS = [], TIPO = 'atleta', ELEGIDO = null, GRUPO = [];
+// Las pruebas que se pueden tomar con un código. La pantalla se llama
+// "Códigos" y no "Stroop" justamente porque acá van a entrar las demás.
+const PRUEBAS = [{ k:'stroop', lbl:'Stroop' }];
+let ATLETAS = [], CODIGOS = [], TIPO = 'atleta', ELEGIDO = null, GRUPO = [], PRUEBA = 'stroop';
 
 function g(id){ return document.getElementById(id); }
 function el(tag, props, hijos){
@@ -290,10 +298,19 @@ async function arrancar(){
   const r = await sb.from('atletas').select('*').order('nombre');
   ATLETAS = (r && r.data) || [];
   pintarAtajos();
+  pintarPruebas();
   await cargarCodigos();
 }
 
 // ── Formulario ────────────────────────────────────────────────────────────
+function pintarPruebas(){
+  const cont = g('pruebas');
+  cont.textContent = '';
+  PRUEBAS.forEach(p => cont.appendChild(el('button',{
+    class:'ficha' + (PRUEBA === p.k ? ' on' : ''), type:'button', txt:p.lbl,
+    onclick:() => { PRUEBA = p.k; pintarPruebas(); }})));
+}
+
 function elegirTipo(t){
   TIPO = t;
   g('tipo-atleta').classList.toggle('on', t === 'atleta');
@@ -314,21 +331,51 @@ function buscar(q, excluir){
   return ATLETAS.filter(a => !(excluir || []).includes(a.id) &&
     (a.nombre || '').toLowerCase().includes(t)).slice(0, 8);
 }
+function nombreIgual(a, b){
+  const limpiar = t => (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim();
+  return limpiar(a) === limpiar(b);
+}
+// No hace falta tener el perfil hecho para tomarle una prueba: se crea el
+// atleta con el nombre y después, al evaluarlo, se completa.
+async function crearAtleta(nombre){
+  const limpio = (nombre || '').trim();
+  if (limpio.length < 2) return null;
+  const r = await sb.from('atletas').insert([{ nombre: limpio }]).select().single();
+  if (r.error) { avisar('No se pudo crear el atleta.', true); console.error(r.error); return null; }
+  ATLETAS.push(r.data);
+  ATLETAS.sort((x,y) => (x.nombre || '').localeCompare(y.nombre || '', 'es'));
+  pintarAtajos();
+  avisar(limpio + ' creado');
+  return r.data;
+}
+// Un botón de crear al final de las sugerencias, cuando lo escrito no existe.
+function chipCrear(q, alCrear){
+  if ((q || '').trim().length < 2) return null;
+  if (ATLETAS.some(a => nombreIgual(a.nombre, q))) return null;
+  return el('button',{class:'ficha nueva',type:'button',txt:'+ Crear «' + q.trim() + '»',
+    onclick:async () => { const a = await crearAtleta(q); if (a) alCrear(a); }});
+}
 function chipAtleta(a, extra){
   const partes = [a.categoria, a.centro].filter(Boolean).join(' · ');
   return el('button',{class:'ficha',type:'button',txt:a.nombre + (partes ? ' · ' + partes : ''),
     onclick:extra});
 }
 
+function tomarAtleta(a){
+  ELEGIDO = a;
+  g('buscar-atleta').value = '';
+  g('sugerencias').textContent = '';
+  g('error-generar').style.display = 'none';
+  pintarElegido();
+}
 g('buscar-atleta').addEventListener('input', () => {
   const cont = g('sugerencias');
+  const q = g('buscar-atleta').value;
   cont.textContent = '';
-  buscar(g('buscar-atleta').value).forEach(a => cont.appendChild(chipAtleta(a, () => {
-    ELEGIDO = a;
-    g('buscar-atleta').value = '';
-    cont.textContent = '';
-    pintarElegido();
-  })));
+  buscar(q).forEach(a => cont.appendChild(chipAtleta(a, () => tomarAtleta(a))));
+  const crear = chipCrear(q, tomarAtleta);
+  if (crear) cont.appendChild(crear);
 });
 function pintarElegido(){
   const cont = g('elegido');
@@ -338,15 +385,20 @@ function pintarElegido(){
     onclick:() => { ELEGIDO = null; pintarElegido(); }}));
 }
 
+function sumarAlGrupo(a){
+  if (!GRUPO.some(x => x.id === a.id)) GRUPO.push(a);
+  g('buscar-grupo').value = '';
+  g('sugerencias-grupo').textContent = '';
+  g('error-generar').style.display = 'none';
+  pintarGrupo();
+}
 g('buscar-grupo').addEventListener('input', () => {
   const cont = g('sugerencias-grupo');
+  const q = g('buscar-grupo').value;
   cont.textContent = '';
-  buscar(g('buscar-grupo').value, GRUPO.map(a => a.id)).forEach(a => cont.appendChild(chipAtleta(a, () => {
-    GRUPO.push(a);
-    g('buscar-grupo').value = '';
-    cont.textContent = '';
-    pintarGrupo();
-  })));
+  buscar(q, GRUPO.map(a => a.id)).forEach(a => cont.appendChild(chipAtleta(a, () => sumarAlGrupo(a))));
+  const crear = chipCrear(q, sumarAlGrupo);
+  if (crear) cont.appendChild(crear);
 });
 function pintarAtajos(){
   const cont = g('atajos-categoria');
@@ -373,8 +425,20 @@ function pintarGrupo(){
 // ── Generar ───────────────────────────────────────────────────────────────
 async function generar(){
   g('error-generar').style.display = 'none';
-  if (TIPO === 'atleta' && !ELEGIDO) { fallar('Elegí a qué atleta.'); return; }
-  if (TIPO === 'sesion' && !GRUPO.length) { fallar('Agregá al menos un atleta a la jornada.'); return; }
+  if (TIPO === 'atleta' && !ELEGIDO) {
+    const escrito = g('buscar-atleta').value.trim();
+    fallar(escrito
+      ? 'Escribir el nombre no alcanza: tocá «' + escrito + '» en la lista de abajo, o «+ Crear» si todavía no está cargado.'
+      : 'Elegí a qué atleta.');
+    return;
+  }
+  if (TIPO === 'sesion' && !GRUPO.length) {
+    const escrito = g('buscar-grupo').value.trim();
+    fallar(escrito
+      ? 'Escribir el nombre no alcanza: tocá «' + escrito + '» en la lista de abajo, o «+ Crear» si todavía no está cargado.'
+      : 'Agregá al menos un atleta a la jornada.');
+    return;
+  }
   const dia = g('vence').value || hoyLocal();
   if (dia < hoyLocal()) { fallar('Esa fecha ya pasó.'); return; }
 
@@ -385,7 +449,7 @@ async function generar(){
     // Vale hasta el final del día elegido, en hora local.
     const fin = new Date(dia + 'T23:59:59');
     const fila = {
-      codigo: rc.data, tipo: TIPO, prueba: 'stroop',
+      codigo: rc.data, tipo: TIPO, prueba: PRUEBA,
       vence: fin.toISOString(),
       aplicada_por: g('aplica').value.trim() || null,
       // Un código de atleta se gasta al abrir: dos entradas, una por si

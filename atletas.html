@@ -89,6 +89,11 @@ nav a.activo{background:var(--marca);color:#fff}
 .item-fila{display:flex;align-items:baseline;gap:8px}
 .chapa-falta{margin-left:auto;background:rgba(250,178,25,.18);color:#8a6100;border:1px solid rgba(250,178,25,.5);border-radius:20px;padding:1px 8px;font-size:11px;font-weight:800;white-space:nowrap}
 .item[aria-current="true"] .chapa-falta{background:rgba(255,255,255,.22);color:#fff;border-color:rgba(255,255,255,.4)}
+.aviso-declarado{background:rgba(26,168,224,.08);border:1px solid var(--marca);border-radius:10px;
+  padding:13px 15px;margin-bottom:14px;font-size:14.5px}
+.aviso-declarado b{font-weight:800}
+.declarado-fila{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:9px}
+.declarado-dato{font-size:14px;color:var(--ink2)}
 .aviso-falta{background:rgba(250,178,25,.12);border:1px solid rgba(250,178,25,.45);border-radius:var(--radio);padding:12px 15px;margin-bottom:16px;font-size:14.5px;color:var(--ink2)}
 .vacio{color:var(--ink3);font-size:14px;padding:20px 12px;text-align:center}
 
@@ -469,7 +474,8 @@ function faltantesDe(id){
   const faltan = [];
   [['loehr','Interpretación del Loehr'],
    ['ansiedad','Interpretación de la ansiedad'],
-   ['temperamento','Descripción del temperamento']].forEach(([tipo, lbl]) => {
+   ['temperamento','Descripción del temperamento'],
+   ['stroop','Interpretación del Stroop']].forEach(([tipo, lbl]) => {
     const evs = evaluacionesValidas(id, tipo);
     if (!evs.length) return;                     // prueba no aplicada: no se exige
     const ult = evs[evs.length-1];
@@ -482,6 +488,40 @@ function faltantesDe(id){
     if (!ult.recomendaciones || !String(ult.recomendaciones).trim()) faltan.push('Recomendaciones');
   }
   return faltan;
+}
+
+// El Stroop de Golden da tres puntajes de aciertos y un cuarto número, la
+// interferencia, que es el que más dice: compara lo que hizo en la lámina de
+// palabra-color contra lo que se esperaría de él según las dos primeras. Un
+// valor alrededor de cero es lo normal; por debajo, le cuesta más de lo
+// esperable inhibir la respuesta automática.
+const LAMINAS_STROOP = [
+  { k:'P',  lbl:'Palabras',      color:'var(--s1)' },
+  { k:'C',  lbl:'Colores',       color:'var(--s2)' },
+  { k:'PC', lbl:'Palabra-color', color:'var(--s3)' }
+];
+function aciertosStroop(ev, k){
+  const d = (ev && ev.datos) || {};
+  if (d.aciertos && d.aciertos[k] != null) return Number(d.aciertos[k]);
+  const l = (d.laminas || {})[k];
+  if (!l) return null;
+  return Math.max(0, (Number(l.alcanzados) || 0) - (Number(l.errores) || 0));
+}
+function interferenciaDe(ev){
+  const d = (ev && ev.datos) || {};
+  if (d.interferencia != null) return Number(d.interferencia);
+  const P = aciertosStroop(ev,'P'), C = aciertosStroop(ev,'C'), PC = aciertosStroop(ev,'PC');
+  if (P == null || C == null || PC == null || P + C === 0) return null;
+  return Math.round((PC - (P * C) / (P + C)) * 100) / 100;
+}
+// Los puntos de corte de interferencia dependen de los baremos y de la edad.
+// Mientras no estén cargados, la app no inventa un nivel: marca solo la
+// dirección, que es lo único que se sostiene sin tabla normativa.
+function lecturaInterferencia(v){
+  if (v == null) return null;
+  if (v >= 0)  return { lbl:'Por encima de lo esperable', color:'var(--bien)',    fondo:'rgba(12,163,12,.10)',  icono:'●' };
+  if (v >= -5) return { lbl:'Dentro de lo esperable',     color:'var(--ink2)',    fondo:'rgba(130,130,130,.10)',icono:'◆' };
+  return             { lbl:'Por debajo de lo esperable',  color:'var(--critico)', fondo:'rgba(208,59,59,.10)',  icono:'▲' };
 }
 
 function evaluacionesValidas(id, tipo){
@@ -619,6 +659,7 @@ function abrirFicha(id){
   ]));
 
   if ((PORATLETA[id] || []).length) cont.appendChild(filaFiltro(id));
+  avisosDeclarados(cont, id);
   const faltan = faltantesDe(id);
   if (faltan.length) cont.appendChild(el('div',{class:'aviso-falta'},[
     el('strong',{txt:'Falta completar: '}),
@@ -641,8 +682,136 @@ function abrirFicha(id){
   if (ansiedad.length) cont.appendChild(seccionAnsiedad(ansiedad, hayInvalidas(id,'ansiedad')));
   const temp = evaluacionesValidas(id,'temperamento');
   if (temp.length) cont.appendChild(seccionTemperamento(temp[temp.length-1], hayInvalidas(id,'temperamento')));
+  const stroop = evaluacionesValidas(id,'stroop');
+  if (stroop.length) cont.appendChild(seccionStroop(stroop, hayInvalidas(id,'stroop')));
   cont.appendChild(seccionConclusiones(id));
   cont.appendChild(seccionHistorial(evs));
+}
+
+// Dos gráficos y no uno: los aciertos se cuentan en ítems y la interferencia
+// es una diferencia que vive alrededor de cero. Meterlas en el mismo eje, o
+// darles un eje a cada una, haría ver relaciones que no existen.
+function seccionStroop(evs, hayInv){
+  const ultima = evs[evs.length-1];
+  const sec = el('div',{class:'seccion'});
+  sec.appendChild(el('div',{class:'seccion-cab'},[
+    el('h2',{class:'seccion-titulo',txt:'Stroop'}),
+    el('div',{class:'fila-acc'},[
+      evs.length >= 2 ? el('button',{class:'enlace-tabla',txt:'Ver tabla',
+        onclick:e => alternarTabla(e,'tabla-stroop')}) : null,
+      el('button',{class:'btn-editar',txt:'Editar',onclick:() => abrirEditor('evaluacion', ultima.id)})
+    ])
+  ]));
+  sec.appendChild(el('div',{class:'seccion-sub',
+    txt:'Tres láminas de 45 segundos. El puntaje de cada una son los aciertos: los ítems ' +
+        'alcanzados menos los errores. La interferencia compara la tercera lámina contra lo ' +
+        'que se esperaría de las dos primeras.'}));
+
+  // Lo más reciente primero
+  const cajas = [];
+  LAMINAS_STROOP.forEach(l => {
+    const v = aciertosStroop(ultima, l.k);
+    if (v != null) cajas.push(tarjeta(l.lbl, String(v), 'aciertos'));
+  });
+  const inter = interferenciaDe(ultima);
+  if (inter != null) cajas.push(tarjeta('Interferencia', String(inter),
+    fechaCorta(ultima.fecha), lecturaInterferencia(inter)));
+  if (cajas.length) sec.appendChild(el('div',{class:'tarjetas'}, cajas));
+
+  if (evs.length >= 2) {
+    const fechas = evs.map(e => e.fecha);
+    const series = LAMINAS_STROOP.map(l => ({
+      lbl:l.lbl, color:l.color,
+      puntos: evs.map(e => ({ fecha:e.fecha, valor: aciertosStroop(e, l.k) }))
+    })).filter(x => x.puntos.some(q => q.valor != null));
+    if (series.length) {
+      sec.appendChild(el('div',{class:'seccion-sub',style:'margin-top:16px',txt:'Aciertos por lámina'}));
+      sec.appendChild(leyenda(series));
+      sec.appendChild(graficoLineas(series, fechas, { formatoTip: q => String(q.valor) }));
+    }
+    const si = [{ lbl:'Interferencia', color:'var(--s4)',
+      puntos: evs.map(e => ({ fecha:e.fecha, valor: interferenciaDe(e) })) }];
+    if (si[0].puntos.some(q => q.valor != null)) {
+      sec.appendChild(el('div',{class:'seccion-sub',style:'margin-top:16px',
+        txt:'Interferencia. El cero es la referencia: ahí rindió lo que se esperaba de él.'}));
+      sec.appendChild(graficoLineas(si, fechas, { formatoTip: q => String(q.valor) }));
+    }
+    sec.appendChild(tablaSeries(series.concat(si), fechas, 'tabla-stroop',
+      q => q.valor == null ? '—' : String(q.valor), false));
+  }
+
+  sec.appendChild(bloqueTexto('Interpretación', ultima.interpretacion));
+  avisoInvalidas(sec, hayInv);
+  return sec;
+}
+
+const CAMPO_DECLARADO = { nombre:'Nombre', fecha_nacimiento:'Fecha de nacimiento' };
+
+// Un atleta no puede modificar su ficha desde la pantalla de toma: lo que
+// corrige viaja dentro de la evaluación. Acá se decide si entra o no.
+function avisosDeclarados(cont, id){
+  const a = ATLETAS.find(x => x.id === id);
+  if (!a) return;
+  (PORATLETA[id] || []).forEach(ev => {
+    const dec = ev.datos && ev.datos.datos_declarados;
+    if (!dec || !Object.keys(dec).length) return;
+    Object.keys(dec).forEach(campo => {
+      const propuesto = dec[campo];
+      const actual = a[campo];
+      if (propuesto == null || String(propuesto) === String(actual == null ? '' : actual)) return;
+      const caja = el('div',{class:'aviso-declarado'});
+      caja.appendChild(el('div',null,[
+        el('b',{txt:'Dato por confirmar. '}),
+        document.createTextNode('Al hacer ' + (NOMBRE_PRUEBA[ev.tipo] || ev.tipo).toLowerCase() +
+          ' el ' + fechaCorta(ev.fecha) + ' se corrigió un dato, pero no se tocó la ficha.')
+      ]));
+      caja.appendChild(el('div',{class:'declarado-fila'},[
+        el('span',{class:'declarado-dato'},[
+          el('b',{txt:(CAMPO_DECLARADO[campo] || campo) + ': '}),
+          document.createTextNode('la ficha dice ' + (formatoCampo(campo, actual)) +
+            ' y se declaró ' + formatoCampo(campo, propuesto))
+        ])
+      ]));
+      caja.appendChild(el('div',{class:'declarado-fila'},[
+        el('button',{class:'btn-editar',txt:'Usar el declarado',
+          onclick:() => resolverDeclarado(id, ev, campo, true)}),
+        el('button',{class:'btn-editar',txt:'Dejar la ficha como está',
+          onclick:() => resolverDeclarado(id, ev, campo, false)})
+      ]));
+      cont.appendChild(caja);
+    });
+  });
+}
+function formatoCampo(campo, v){
+  if (v == null || v === '') return '(vacío)';
+  return campo === 'fecha_nacimiento' ? fechaCorta(v) : String(v);
+}
+
+// Se decida lo que se decida, el dato declarado no se tira: queda anotado
+// qué se eligió y cuándo, por si después hace falta reconstruirlo.
+async function resolverDeclarado(id, ev, campo, aceptar){
+  const dec = Object.assign({}, (ev.datos && ev.datos.datos_declarados) || {});
+  const propuesto = dec[campo];
+  delete dec[campo];
+  const resueltos = Object.assign({}, (ev.datos && ev.datos.declarados_resueltos) || {});
+  resueltos[campo] = { valor: propuesto, aceptado: !!aceptar, resuelto_el: new Date().toISOString() };
+  const datos = Object.assign({}, ev.datos, { datos_declarados: dec, declarados_resueltos: resueltos });
+  if (!Object.keys(dec).length) delete datos.datos_declarados;
+
+  const r = await sb.from('evaluaciones').update({ datos }).eq('id', ev.id);
+  if (r.error) { avisar('No se pudo guardar.', true); console.error(r.error); return; }
+  ev.datos = datos;
+
+  if (aceptar) {
+    const ra = await sb.from('atletas').update({ [campo]: propuesto }).eq('id', id);
+    if (ra.error) { avisar('Se marcó como resuelto, pero no se pudo actualizar la ficha.', true); }
+    else {
+      const a = ATLETAS.find(x => x.id === id);
+      if (a) a[campo] = propuesto;
+      avisar('Ficha actualizada');
+    }
+  } else avisar('Se deja la ficha como está');
+  abrirFicha(id);
 }
 
 function etiquetaNivel(n){
@@ -672,6 +841,12 @@ function tarjetasResumen(id, evs, ultimaFecha){
     cajas.push(tarjeta('Ansiedad estado', String(anx.datos.estado), fechaCorta(anx.fecha), nivelAnsiedad(anx.datos.estado)));
   if (anx && !anx.invalida && anx.datos && anx.datos.rasgo != null)
     cajas.push(tarjeta('Ansiedad rasgo', String(anx.datos.rasgo), fechaCorta(anx.fecha), nivelAnsiedad(anx.datos.rasgo)));
+  const st = evaluacionesValidas(id,'stroop').slice(-1)[0] || evaluacionesDe(id,'stroop').slice(-1)[0];
+  if (st) {
+    const v = st.invalida ? null : interferenciaDe(st);
+    cajas.push(tarjeta('Interferencia (Stroop)', v != null ? String(v) : '—',
+      fechaCorta(st.fecha), st.invalida ? MARCA_INVALIDA : lecturaInterferencia(v)));
+  }
   const encuentros = new Set(evs.map(e => e.fecha)).size;
   cajas.push(tarjeta('Evaluaciones', String(encuentros),
     evs.length + (evs.length === 1 ? ' prueba' : ' pruebas') + ' · última: ' + fechaCorta(ultimaFecha)));
@@ -849,10 +1024,10 @@ function bloqueTexto(titulo, texto){
 }
 
 // ── Historial completo ───────────────────────────────────────────────────
-const NOMBRE_PRUEBA = { ci:'Coeficiente intelectual', temperamento:'Temperamento', ansiedad:'Ansiedad', loehr:'Inventario Loehr', prearranque:'Estado de prearranque' };
+const NOMBRE_PRUEBA = { ci:'Coeficiente intelectual', temperamento:'Temperamento', ansiedad:'Ansiedad', loehr:'Inventario Loehr', prearranque:'Estado de prearranque', stroop:'Stroop' };
 function resumenEvaluacion(ev){
   const d = ev.datos || {};
-  if (ev.invalida) return 'Prueba inválida';
+  if (ev.invalida) return 'Prueba inválida' + (ev.motivo_invalidez ? ' · ' + ev.motivo_invalidez : '');
   if (ev.tipo === 'ci') return d.ci != null ? 'CI ' + d.ci + (d.diagnostico ? ' · ' + d.diagnostico : '') : (d.diagnostico || '—');
   if (ev.tipo === 'temperamento') return d.temperamento || '—';
   if (ev.tipo === 'ansiedad') return ['estado ' + (d.estado ?? '—'), 'rasgo ' + (d.rasgo ?? '—')].join(' · ');
@@ -860,7 +1035,24 @@ function resumenEvaluacion(ev){
     const e = d.escalas || {};
     return COMPUESTOS.map(c => c.lbl + ' ' + c.escalas.reduce((s,k)=>s+(Number(e[k])||0),0) + '/' + c.max).join(' · ');
   }
-  return JSON.stringify(d);
+  if (ev.tipo === 'stroop') {
+    const partes = LAMINAS_STROOP.map(l => {
+      const v = aciertosStroop(ev, l.k);
+      return v == null ? null : l.lbl + ' ' + v;
+    }).filter(Boolean);
+    const i = interferenciaDe(ev);
+    if (i != null) partes.push('interferencia ' + i);
+    return partes.length ? partes.join(' · ') : '—';
+  }
+  if (ev.tipo === 'prearranque') {
+    const e = Number(d.energia) || null, c = Number(d.control) || null;
+    if (!e || !c) return '—';
+    const extra = d.dificultad ? ' · dificultad ' + d.dificultad : '';
+    return 'energía ' + e + ' · control ' + c + extra;
+  }
+  // Una prueba que todavía no sabemos resumir no se vuelca como JSON: se
+  // dice que está cargada y se la ve al editarla.
+  return Object.keys(d).length ? 'Cargada' : '—';
 }
 function seccionHistorial(evs){
   const sec = el('div',{class:'seccion'});
@@ -1020,6 +1212,9 @@ function mostrarTip(ev, fecha, filas, formato){
 function ocultarTip(){ document.getElementById('tip').classList.remove('ver'); }
 
 function tablaSeries(series, fechas, id, formato, visible){
+  return el('div',{class:'tabla-scroll'},[ tablaSeriesInterna(series, fechas, id, formato, visible) ]);
+}
+function tablaSeriesInterna(series, fechas, id, formato, visible){
   const cuerpo = el('tbody');
   fechas.forEach((f,i) => {
     cuerpo.appendChild(el('tr',null,[ el('td',{txt:fechaCorta(f)}) ].concat(
@@ -1277,7 +1472,7 @@ document.getElementById('editor').addEventListener('click', e => { if (e.target.
 // ── Reporte para el atleta o el entrenador ───────────────────────────────
 // El CI viene desmarcado a propósito: es el dato más sensible del perfil y
 // normalmente no se comparte con el cuerpo técnico. Se activa con un clic.
-let REPORTE = { modo:'reciente', loehr:true, ansiedad:true, temperamento:true, ci:false, conclusiones:true };
+let REPORTE = { modo:'reciente', loehr:true, ansiedad:true, temperamento:true, stroop:true, ci:false, conclusiones:true };
 
 function abrirReporte(id){
   REPORTE.atleta = id;
@@ -1325,7 +1520,7 @@ function panelOpciones(){
   const secs = el('div',{class:'rep-grupo'});
   secs.appendChild(el('div',{class:'rep-lbl',txt:'Qué incluir'}));
   [['loehr','Perfil Loehr'],['ansiedad','Ansiedad'],['temperamento','Temperamento'],
-   ['ci','Coeficiente intelectual'],['conclusiones','Conclusiones y recomendaciones']]
+   ['stroop','Stroop'],['ci','Coeficiente intelectual'],['conclusiones','Conclusiones y recomendaciones']]
     .forEach(([k,lbl]) => {
       const marca = el('input',{type:'checkbox'});
       marca.checked = !!REPORTE[k];
@@ -1376,6 +1571,7 @@ function construirHoja(id){
   if (REPORTE.loehr && loehr.length) hoja.appendChild(hojaLoehr(loehr));
   if (REPORTE.ansiedad) hojaPrueba(hoja, id, 'ansiedad');
   if (REPORTE.temperamento) hojaPrueba(hoja, id, 'temperamento');
+  if (REPORTE.stroop) hojaPrueba(hoja, id, 'stroop');
   if (REPORTE.ci) hojaPrueba(hoja, id, 'ci');
   if (REPORTE.conclusiones) hojaConclusiones(hoja, id);
 
@@ -1480,7 +1676,7 @@ function hojaPrueba(hoja, id, tipo){
   // Si solo hubo aplicaciones inválidas, el informe lo dice en vez de callarlo.
   if (!validas.length) {
     const ultima = todas[todas.length-1];
-    const sec = seccionHoja({ ci:'Coeficiente intelectual', ansiedad:'Ansiedad', temperamento:'Temperamento' }[tipo] || tipo);
+    const sec = seccionHoja(NOMBRE_PRUEBA[tipo] || tipo);
     sec.appendChild(el('div',{style:'font-size:17px;font-weight:800;color:#b3261e',txt:'▲ Prueba inválida'}));
     sec.appendChild(el('div',{class:'hoja-rol',txt:'Aplicada el ' + fechaCorta(ultima.fecha) +
       (ultima.motivo_invalidez ? ' · ' + ultima.motivo_invalidez : '')}));
@@ -1521,6 +1717,41 @@ function hojaPrueba(hoja, id, tipo){
     sec.appendChild(el('div',{style:'font-size:21px;font-weight:800',txt:(ev.datos && ev.datos.temperamento) || '—'}));
     sec.appendChild(el('div',{class:'hoja-rol',txt:'Evaluado el ' + fechaCorta(ev.fecha)}));
     sec.appendChild(parrafoHoja('Descripción', ev.interpretacion));
+    hoja.appendChild(sec);
+  } else if (tipo === 'stroop') {
+    const sec = seccionHoja('Stroop');
+    sec.appendChild(el('div',{class:'hoja-rol',style:'margin-bottom:12px',
+      txt:'Aplicado el ' + fechaCorta(ev.fecha) + ' · tres láminas de 45 segundos'}));
+    const cajas = [];
+    LAMINAS_STROOP.forEach(l => {
+      const v = aciertosStroop(ev, l.k);
+      if (v == null) return;
+      cajas.push(el('div',{class:'hoja-caja'},[
+        el('div',{class:'hoja-caja-lbl',txt:l.lbl}),
+        el('div',{class:'hoja-caja-num',txt:String(v)}),
+        el('div',{class:'hoja-caja-pie',txt:'aciertos'})
+      ]));
+    });
+    const inter = interferenciaDe(ev);
+    if (inter != null) {
+      const n = lecturaInterferencia(inter);
+      cajas.push(el('div',{class:'hoja-caja'},[
+        el('div',{class:'hoja-caja-lbl',txt:'Interferencia'}),
+        el('div',{class:'hoja-caja-num',txt:String(inter)}),
+        el('div',{class:'hoja-caja-pie',style:'color:'+colorPlano(n.color),txt:n.icono + ' ' + n.lbl})
+      ]));
+    }
+    // En modo evolución se agrega la primera toma, para que se vea de dónde salió.
+    if (REPORTE.modo === 'evolucion' && evs.length > 1) {
+      const pi = interferenciaDe(evs[0]);
+      if (pi != null) cajas.push(el('div',{class:'hoja-caja'},[
+        el('div',{class:'hoja-caja-lbl',txt:'Interferencia en ' + fechaCorta(evs[0].fecha)}),
+        el('div',{class:'hoja-caja-num',txt:String(pi)}),
+        el('div',{class:'hoja-caja-pie',txt:'medición inicial'})
+      ]));
+    }
+    sec.appendChild(el('div',{class:'hoja-par'}, cajas));
+    sec.appendChild(parrafoHoja('Interpretación', ev.interpretacion));
     hoja.appendChild(sec);
   } else if (tipo === 'ci') {
     const sec = seccionHoja('Coeficiente intelectual');
