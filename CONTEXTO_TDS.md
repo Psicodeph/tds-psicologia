@@ -94,18 +94,48 @@ La práctica aplica instrumentos psicométricos que la app registra y versiona p
 | Eysenck | Temperamento | Implementado |
 | BARSIT | Coeficiente intelectual | Implementado, guardado como tipo `ci` |
 | Prearranque | Energía y control antes de competir | Implementado |
-| Stroop | Atención selectiva e interferencia | En papel, pendiente de digitalizar |
+| Stroop de Golden | Atención selectiva e interferencia | En papel; se digitaliza con examinador |
 
 El CI se mide con **BARSIT**. Antes se usaba Purdue, que resultó demasiado
 exigente para estas edades y daba resultados erráticos. En la app el tipo de
 evaluación sigue llamándose `ci` porque nombra el constructo, no el
 instrumento; BARSIT es la prueba que lo produce hoy.
 
-El **Stroop** se viene aplicando en papel y es el cuello de botella de la
-práctica: lo aplica el entrenador, manda los resultados, y recién entonces se
-interpretan. El circuito tarda días y por eso solo se aplicó cuatro veces.
-Digitalizarlo con un enlace que se manda al atleta es el motivo principal de la
-capa neurocognitiva, no una mejora cosmética.
+### Stroop (decisión cerrada)
+
+Se usa el **Stroop de Golden**: tres láminas —palabras, colores, palabra-color—
+con **ventana fija de 45 segundos** cada una. No se usa "completar todas lo más
+rápido posible" ni un minuto: los baremos de Golden existen solo para los 45
+segundos, y con cien ítems por lámina lo que se termina midiendo en estas
+edades es fatiga y velocidad lectora.
+
+Se viene aplicando en papel y es el cuello de botella de la práctica: lo aplica
+el entrenador, manda los resultados, y recién entonces se interpretan. El
+circuito tarda días y por eso solo se aplicó cuatro veces. Digitalizarlo es el
+motivo principal de la capa neurocognitiva, no una mejora cosmética.
+
+**Un solo modo: el examinador.** El atleta lee en voz alta y quien aplica
+carga lo que observó. Se descartó una versión táctil autoadministrada: solo
+habría servido para entrenar, y entrenar Stroop mejora el Stroop sin
+transferencia clara a la atención en campo. Al quedar un solo modo, hay una
+sola serie, comparable con las tomas en papel y con los baremos de Golden.
+
+Quien aplica **recolecta, no interpreta**: por cada lámina carga dos números,
+hasta qué ítem llegó el atleta y cuántos errores cometió. La app cronometra
+los 45 segundos, puntúa y calcula la interferencia. Ninguna decisión clínica
+pasa por el cuerpo técnico.
+
+Dos formas de aplicar, según quién lo hace:
+
+- **El entrenador, a un atleta.** Recolección para trabajo individual. Código
+  de un solo atleta y una sola toma.
+- **La psicóloga, a varios en una jornada.** Un código de sesión por centro y
+  categoría, que vale ese día y permite cargar atleta por atleta de una lista
+  armada de antemano. Como el Stroop oral es de a uno, "varios" significa
+  seguidos, no simultáneos.
+
+En ninguno de los dos casos el código deja leer datos: ni resultados, ni
+fichas, ni nada de otros atletas.
 
 La capa neurocognitiva por posición se incorpora como instrumentos nuevos
 dentro de esta misma lógica: un tipo de evaluación nuevo y los puntajes en
