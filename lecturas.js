@@ -96,7 +96,9 @@ window.Lecturas = (function(){
     comoSeLee: 'Se le pide dejar pasar una cantidad de segundos y cortar. El error es lo ' +
                'que produjo menos lo que se le pidió, con signo: negativo es cortar antes. ' +
                'Importan dos cosas por separado: el sesgo (¿se adelanta o se atrasa siempre?) ' +
-               'y la dispersión (¿es parejo?). La dispersión suele decir más que el promedio.',
+               'y la dispersión (¿es parejo?). La dispersión suele decir más que el promedio, ' +
+               'pero solo es interpretable cuando el mismo intervalo se repitió varias veces: ' +
+               'entre duraciones distintas el error crece solo, y la dispersión queda inflada.',
     limites: 'No tiene baremos publicados. Sirve para comparar al atleta consigo mismo y, con ' +
              'suficientes tomas, dentro del propio grupo. No se puede decir que está por ' +
              'encima o por debajo de lo esperable para su edad.',
@@ -121,13 +123,25 @@ window.Lecturas = (function(){
           'en el Loehr.');
       }
 
-      // La dispersión, que muchas veces es el dato.
-      if (desvio != null) {
-        const sd = seg(desvio);
-        if (desvio < 1500) notas.push('Es parejo entre intentos (dispersión ' + sd + ' s): ' +
-          'aunque tenga sesgo, el sesgo es estable y por lo tanto calibrable.');
-        else notas.push('Varía bastante entre intentos (dispersión ' + sd + ' s). Eso apunta a ' +
-          'atención inestable más que a un error de cálculo, y suele importar más que el promedio.');
+      // La dispersión, que muchas veces es el dato. Solo se lee cuando hay
+      // repeticiones del mismo intervalo: si no, está inflada por la
+      // diferencia de duración y diría cualquier cosa.
+      const repetidos = (d.por_objetivo || []).filter(o => o.n > 1 && o.desvio_ms != null);
+      if (repetidos.length) {
+        repetidos.forEach(o => {
+          const sd = seg(o.desvio_ms);
+          const rel = o.desvio_ms / (o.objetivo_seg * 1000);
+          if (rel < 0.12) notas.push('En los ' + o.n + ' intentos de ' + o.objetivo_seg +
+            ' s fue parejo (dispersión ' + sd + ' s): aunque tenga sesgo, el sesgo es estable y ' +
+            'por lo tanto calibrable.');
+          else notas.push('En los ' + o.n + ' intentos de ' + o.objetivo_seg + ' s varió bastante ' +
+            '(dispersión ' + sd + ' s). Eso apunta a atención inestable más que a un error de ' +
+            'cálculo, y suele importar más que el promedio.');
+        });
+      } else if (desvio != null) {
+        notas.push('La dispersión entre intentos es de ' + seg(desvio) + ' s, pero cada intento ' +
+          'fue de una duración distinta, así que no dice si es parejo. Para saberlo hay que ' +
+          'repetir el mismo intervalo varias veces en una misma toma.');
       }
 
       // Corto contra largo: la estrategia de contar se cae en los largos.

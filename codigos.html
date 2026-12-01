@@ -160,7 +160,8 @@ table.lista tr:last-child td{border-bottom:none}
       <div class="fichas" id="intervalos"></div>
       <div class="ayuda" style="margin:9px 0 0">Se le presentan en orden al azar, para que no
         calcule uno con el anterior. Los cortos se pueden contar; los largos no, y ahí se ve
-        otra cosa.</div>
+        otra cosa. Repetir un mismo intervalo sirve para ver si es parejo.</div>
+      <div class="ayuda" id="aviso-duracion" style="margin:5px 0 0"></div>
     </div>
     <div class="fichas" style="margin-bottom:16px">
       <span class="ayuda" style="margin:0;align-self:center">Para</span>
@@ -258,7 +259,11 @@ const PRUEBAS = [
 // Los intervalos que va a tener que calcular el atleta, en segundos. Van
 // guardados en el código: el atleta no elige nada.
 const INTERVALOS_SUGERIDOS = [10, 20, 30, 45, 60];
-let INTERVALOS = [10, 20, 30];
+// Cuántas veces cada intervalo. Repetir el mismo es lo que permite medir si
+// el atleta es parejo: comparar un intento de 10 con uno de 30 no sirve,
+// porque el error crece con la duración.
+let VECES = { 10:1, 20:1, 30:1 };
+const TOPE_INTENTOS = 12;
 let ATLETAS = [], CODIGOS = [], TIPO = 'atleta', ELEGIDO = null, GRUPO = [], PRUEBA = 'stroop';
 
 function g(id){ return document.getElementById(id); }
@@ -333,32 +338,79 @@ function pintarPruebas(){
   if (PRUEBA === 'cronometro') pintarIntervalos();
 }
 
+// La lista final, con cada intervalo repetido las veces que corresponda.
+function listaIntervalos(){
+  const out = [];
+  Object.keys(VECES).map(Number).sort((a,b) => a - b)
+    .forEach(seg => { for (let i = 0; i < VECES[seg]; i++) out.push(seg); });
+  return out;
+}
+function cuantosIntentos(){ return listaIntervalos().length; }
+function duracionEstimada(){
+  // Lo que tarda la toma: la suma de los intervalos más el tiempo de leer y
+  // tocar entre uno y otro.
+  const total = listaIntervalos().reduce((a,b) => a + b, 0) + cuantosIntentos() * 8;
+  return Math.ceil(total / 60);
+}
+
 function pintarIntervalos(){
   const cont = g('intervalos');
   cont.textContent = '';
-  const todos = [...new Set(INTERVALOS_SUGERIDOS.concat(INTERVALOS))].sort((a,b) => a - b);
-  todos.forEach(n => cont.appendChild(el('button',{
-    class:'ficha' + (INTERVALOS.includes(n) ? ' on' : ''), type:'button', txt:n + ' s',
-    onclick:() => {
-      INTERVALOS = INTERVALOS.includes(n) ? INTERVALOS.filter(x => x !== n) : INTERVALOS.concat([n]);
-      INTERVALOS.sort((a,b) => a - b);
-      pintarIntervalos();
-    }})));
+  const todos = [...new Set(INTERVALOS_SUGERIDOS.concat(Object.keys(VECES).map(Number)))]
+    .sort((a,b) => a - b);
+  todos.forEach(n => {
+    const puesto = !!VECES[n];
+    const grupo = el('div',{style:'display:flex;align-items:center;gap:4px'});
+    grupo.appendChild(el('button',{
+      class:'ficha' + (puesto ? ' on' : ''), type:'button', txt:n + ' s',
+      onclick:() => {
+        if (puesto) delete VECES[n];
+        else if (cuantosIntentos() < TOPE_INTENTOS) VECES[n] = 1;
+        pintarIntervalos();
+      }}));
+    if (puesto) {
+      grupo.appendChild(el('button',{class:'btn-chico',type:'button',txt:'−',
+        'aria-label':'Un intento menos de ' + n + ' segundos',
+        onclick:() => {
+          if (VECES[n] > 1) VECES[n]--; else delete VECES[n];
+          pintarIntervalos();
+        }}));
+      grupo.appendChild(el('span',{style:'font-weight:800;min-width:22px;text-align:center',
+        txt:'×' + VECES[n]}));
+      grupo.appendChild(el('button',{class:'btn-chico',type:'button',txt:'+',
+        'aria-label':'Un intento más de ' + n + ' segundos',
+        onclick:() => {
+          if (cuantosIntentos() < TOPE_INTENTOS) VECES[n]++;
+          pintarIntervalos();
+        }}));
+    }
+    cont.appendChild(grupo);
+  });
+
   const otro = el('input',{type:'number',class:'campo',id:'otro-intervalo',min:'3',max:'600',
     placeholder:'Otro…',style:'width:110px;padding:8px 12px;font-size:14.5px'});
   otro.addEventListener('keydown', e => {
     if (e.key !== 'Enter') return;
     const n = Number(otro.value);
-    if (n >= 3 && n <= 600 && !INTERVALOS.includes(n)) {
-      INTERVALOS.push(n); INTERVALOS.sort((a,b) => a - b);
-    }
+    if (n >= 3 && n <= 600 && !VECES[n] && cuantosIntentos() < TOPE_INTENTOS) VECES[n] = 1;
     otro.value = '';
     pintarIntervalos();
   });
   cont.appendChild(otro);
+
+  const total = cuantosIntentos();
   cont.appendChild(el('span',{class:'ayuda',style:'margin:0;align-self:center',
-    txt: INTERVALOS.length ? INTERVALOS.length + (INTERVALOS.length === 1 ? ' intento' : ' intentos')
-                           : 'elegí al menos uno'}));
+    txt: total ? total + (total === 1 ? ' intento' : ' intentos') +
+                 (total >= TOPE_INTENTOS ? ' (es el máximo)' : '')
+               : 'elegí al menos uno'}));
+
+  // Con adolescentes, una toma larga se vuelve otra cosa.
+  const min = duracionEstimada();
+  const aviso = g('aviso-duracion');
+  aviso.textContent = !total ? ''
+    : 'La toma le va a llevar unos ' + min + (min === 1 ? ' minuto' : ' minutos') + '.' +
+      (min >= 6 ? ' A partir de ahí lo que medís empieza a ser aguante, no cálculo de tiempo.' : '');
+  aviso.style.color = min >= 6 ? 'var(--serio)' : 'var(--ink2)';
 }
 
 function elegirTipo(t){
@@ -482,7 +534,7 @@ async function generar(){
       : 'Elegí a qué atleta.');
     return;
   }
-  if (PRUEBA === 'cronometro' && !INTERVALOS.length) {
+  if (PRUEBA === 'cronometro' && !cuantosIntentos()) {
     fallar('Elegí al menos un intervalo para el cálculo de tiempo.'); return;
   }
   if (TIPO === 'sesion' && !GRUPO.length) {
@@ -509,7 +561,7 @@ async function generar(){
       // entra por error. Uno de jornada recorre al grupo, así que no se
       // limita por aperturas sino por el día.
       max_aperturas: TIPO === 'atleta' ? 2 : null,
-      config: PRUEBA === 'cronometro' ? { intervalos: INTERVALOS } : {}
+      config: PRUEBA === 'cronometro' ? { intervalos: listaIntervalos() } : {}
     };
     if (TIPO === 'atleta') {
       fila.atleta_id = ELEGIDO.id;
