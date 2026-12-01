@@ -84,6 +84,14 @@ label{display:block;font-size:13px;font-weight:800;color:var(--ink2);margin-bott
 .carga-lamina h3{font-size:15.5px;font-weight:800;margin-bottom:3px}
 .carga-lamina .lam-sub{font-size:13px;color:var(--ink3);font-weight:600;margin-bottom:11px}
 .par{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.opcion{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:var(--plano);
+        border:1.5px solid var(--borde);border-radius:11px;padding:14px 16px;margin-bottom:9px;
+        font-family:inherit;font-size:16px;font-weight:700;color:var(--ink);cursor:pointer}
+.opcion:hover{border-color:var(--marca)}
+.opcion.on{background:var(--marca-suave);border-color:var(--marca);color:var(--marca-fuerte)}
+/* Durante la cuenta no puede haber nada que insinúe el paso del tiempo:
+   ni número, ni barra, ni animación. */
+.corriendo .reloj-titulo{font-size:21px;color:var(--ink2)}
 .entendi{display:flex;align-items:flex-start;gap:10px;font-size:15.5px;font-weight:700;
          color:var(--ink);cursor:pointer;margin-top:4px;padding:12px 14px;background:var(--plano);
          border:1.5px solid var(--borde);border-radius:11px}
@@ -169,12 +177,12 @@ label{display:block;font-size:13px;font-weight:800;color:var(--ink2);margin-bott
   <!-- 4. Instrucciones -->
   <div class="tarjeta oculto" id="p-instrucciones">
     <h2>Cómo se aplica</h2>
-    <h1>Stroop · tres láminas de 45 segundos</h1>
-    <p class="ayuda">El atleta lee de la hoja impresa. Esta pantalla solo lleva el tiempo.</p>
+    <h1 id="instrucciones-titulo">Stroop · tres láminas de 45 segundos</h1>
+    <p class="ayuda" id="instrucciones-sub">El atleta lee de la hoja impresa. Esta pantalla solo lleva el tiempo.</p>
     <div class="consigna" id="texto-instrucciones"></div>
-    <p class="ayuda"><b>Subí el volumen del teléfono.</b> Al terminar cada lámina suena un pitido
+    <p class="ayuda" id="instrucciones-audio"><b>Subí el volumen del teléfono.</b> Al terminar cada lámina suena un pitido
       largo, y es lo que marca el corte.</p>
-    <p class="ayuda" style="margin-bottom:0"><b>Para quien aplica:</b> las tres láminas van seguidas,
+    <p class="ayuda" id="instrucciones-aplica" style="margin-bottom:0"><b>Para quien aplica:</b> las tres láminas van seguidas,
       sin pausa para anotar. Marcá en tu hoja hasta dónde llegó y los errores de cada una, y al
       final los cargás todos juntos. Si una lámina se interrumpe, se repite esa lámina.</p>
     <button class="boton" id="btn-empezar">Continuar</button>
@@ -196,6 +204,39 @@ label{display:block;font-size:13px;font-weight:800;color:var(--ink2);margin-bott
       <span>Le leí la consigna y dice que la entendió</span>
     </label>
     <button class="boton" id="btn-reloj"></button>
+  </div>
+
+  <!-- 5b. Cronómetro a ciegas -->
+  <div class="tarjeta oculto" id="p-crono">
+    <div class="reloj">
+      <div class="reloj-lamina" id="crono-cual"></div>
+      <div class="reloj-titulo" id="crono-objetivo"></div>
+      <div class="reloj-pie" id="crono-pie"></div>
+      <div class="pasos" id="crono-pasos"></div>
+    </div>
+    <button class="boton" id="btn-crono"></button>
+  </div>
+
+  <!-- 5c. Cómo lo hizo -->
+  <div class="tarjeta oculto" id="p-estrategia">
+    <h2>Una última pregunta</h2>
+    <h1>¿Cómo hiciste para saber cuándo parar?</h1>
+    <p class="ayuda">No hay respuesta correcta. Sirve para entender tu resultado.</p>
+    <div id="opciones-estrategia"></div>
+    <div id="caja-estrategia-otra" class="oculto" style="margin-top:11px">
+      <label for="estrategia-otra">Contanos cómo</label>
+      <input type="text" class="campo" id="estrategia-otra" autocomplete="off">
+    </div>
+    <label class="invalida">
+      <input type="checkbox" id="chk-invalida-crono">
+      <span>La toma no es válida (se interrumpió, no entendió, no colaboró…)</span>
+    </label>
+    <div id="caja-motivo-crono" class="oculto" style="margin-top:11px">
+      <label for="motivo-crono">¿Qué pasó?</label>
+      <input type="text" class="campo" id="motivo-crono" autocomplete="off">
+    </div>
+    <button class="boton" id="btn-enviar-crono">Enviar</button>
+    <div class="error" id="error-crono"></div>
   </div>
 
   <!-- 6. Carga de los seis números -->
@@ -270,11 +311,26 @@ function puntuar(laminas){
 // toca su ficha: viaja dentro de la evaluación para que la psicóloga lo
 // confirme.
 const CAMPOS_ATLETA = ['categoria', 'deporte', 'posicion', 'centro'];
+// ── Cronómetro a ciegas ─────────────────────────────────────────────────
+// Es una tarea de producción temporal: se le dice cuántos segundos tiene que
+// dejar pasar y él corta cuando le parece. No hay nada en pantalla que le dé
+// una pista, y no se le dice cuánto se equivocó: la devolución lo convertiría
+// en entrenamiento y contaminaría los intervalos siguientes.
+const INTERVALOS_POR_OMISION = [10, 20, 30];
+const ESTRATEGIAS = [
+  { k:'conto',     lbl:'Conté los segundos' },
+  { k:'sensacion', lbl:'Me guié por lo que sentía' },
+  { k:'mezcla',    lbl:'Empecé contando y después lo dejé' },
+  { k:'otra',      lbl:'Otra cosa' }
+];
+let ENSAYOS = [], ORDEN = [], PASO = 0, T_INICIO = 0, CORRIENDO = false,
+    CORTE = null, ESTRATEGIA = null;
+
 let ACCESO = null, CODIGO = '', ATLETA = null, LAMINA = 0, TIEMPOS = {}, HECHOS = {};
 
 function g(id){ return document.getElementById(id); }
 function ver(id){
-  ['p-codigo','p-lista','p-datos','p-instrucciones','p-reloj','p-carga','p-listo']
+  ['p-codigo','p-lista','p-datos','p-instrucciones','p-reloj','p-crono','p-estrategia','p-carga','p-listo']
     .forEach(x => g(x).classList.toggle('oculto', x !== id));
   window.scrollTo(0, 0);
 }
@@ -357,13 +413,201 @@ const GENERAL = [
   'Si te equivocás, lo repetís bien y seguís. No pasa nada.',
   'Cuando suena el pitido, parás.'
 ];
+const GENERAL_CRONO = [
+  'Vamos a hacer unas pruebas de cálculo de tiempo.',
+  'En cada una te digo cuántos segundos tenés que dejar pasar. Tocás COMENZAR y, cuando creas que ya pasaron, tocás PARAR.',
+  'No vas a ver ningún reloj ni ningún número: la idea es justamente que lo calcules vos.',
+  'No te voy a decir cuánto te faltó o te sobró, así que no te preocupes por acertar. Hacelo como te salga.'
+];
+function esCrono(){ return (ACCESO && ACCESO.prueba) === 'cronometro'; }
+
 function aInstrucciones(){
   const caja = g('texto-instrucciones');
   caja.textContent = '';
-  GENERAL.forEach((t, i) => caja.appendChild(el('div',{style: i ? 'margin-top:9px' : ''}, [
+  const lineas = esCrono() ? GENERAL_CRONO : GENERAL;
+  lineas.forEach((t, i) => caja.appendChild(el('div',{style: i ? 'margin-top:9px' : ''}, [
     document.createTextNode(t)
   ])));
+  g('instrucciones-titulo').textContent = esCrono()
+    ? 'Cálculo de tiempo · ' + intervalos().length + (intervalos().length === 1 ? ' intento' : ' intentos')
+    : 'Stroop · tres láminas de 45 segundos';
+  g('instrucciones-sub').textContent = esCrono()
+    ? 'El atleta hace esto solo contra la pantalla. Vos acompañás.'
+    : 'El atleta lee de la hoja impresa. Esta pantalla solo lleva el tiempo.';
+  g('instrucciones-audio').style.display = esCrono() ? 'none' : 'block';
+  g('instrucciones-aplica').style.display = esCrono() ? 'none' : 'block';
   ver('p-instrucciones');
+}
+
+// Los que eligió la psicóloga al generar el código.
+function intervalos(){
+  const c = (ACCESO && ACCESO.config) || {};
+  const xs = (c.intervalos || []).map(Number).filter(n => n > 0);
+  return xs.length ? xs : INTERVALOS_POR_OMISION;
+}
+// Al azar, para que no calibre cada intervalo con el anterior. El orden que
+// le tocó se guarda: después se puede mirar si el error depende del lugar.
+function barajar(xs){
+  const a = xs.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
+function arrancarCrono(){
+  ENSAYOS = []; PASO = 0; CORRIENDO = false; ESTRATEGIA = null;
+  ORDEN = barajar(intervalos());
+  prepararPaso();
+}
+
+function pintarPasosCrono(){
+  const cont = g('crono-pasos');
+  cont.textContent = '';
+  ORDEN.forEach((x, i) => cont.appendChild(el('div',{
+    class:'paso' + (i < PASO ? ' hecha' : i === PASO ? ' ahora' : '')})));
+}
+
+function prepararPaso(){
+  const objetivo = ORDEN[PASO];
+  g('p-crono').classList.remove('corriendo');
+  g('crono-cual').textContent = 'Intento ' + (PASO + 1) + ' de ' + ORDEN.length;
+  g('crono-objetivo').textContent = objetivo + ' segundos';
+  g('crono-pie').textContent = 'Cuando toques comenzar, empezá a calcular. Tocá parar cuando creas que ya pasaron.';
+  g('btn-crono').textContent = 'Comenzar';
+  g('btn-crono').disabled = false;
+  pintarPasosCrono();
+  ver('p-crono');
+}
+
+function botonCrono(ev){
+  if (!CORRIENDO) comenzarPaso(ev);
+  else pararPaso(ev);
+}
+
+// Se lee event.timeStamp y no el reloj dentro del manejador: el navegador lo
+// pone con la hora en que el sistema generó el evento, así no entra el
+// retraso del código. A esta escala casi no cambia nada, pero sale gratis.
+function ahora(ev){
+  return (ev && typeof ev.timeStamp === 'number' && ev.timeStamp > 0)
+    ? ev.timeStamp : performance.now();
+}
+
+function comenzarPaso(ev){
+  CORRIENDO = true;
+  T_INICIO = ahora(ev);
+  g('p-crono').classList.add('corriendo');
+  g('crono-objetivo').textContent = 'Calculá ' + ORDEN[PASO] + ' segundos';
+  g('crono-pie').textContent = 'Tocá parar cuando creas que ya pasaron.';
+  g('btn-crono').textContent = 'Parar';
+  // Si se olvida de cortar, no se queda colgado: se cierra solo y queda
+  // marcado, que también es información.
+  clearTimeout(CORTE);
+  CORTE = setTimeout(() => { if (CORRIENDO) pararPaso(null, true); },
+                     (ORDEN[PASO] * 3 + 30) * 1000);
+}
+
+function pararPaso(ev, abandonado){
+  if (!CORRIENDO) return;
+  CORRIENDO = false;
+  clearTimeout(CORTE);
+  const objetivo = ORDEN[PASO];
+  const producido = Math.round(ahora(ev) - T_INICIO);
+  ENSAYOS.push({
+    objetivo_seg: objetivo,
+    producido_ms: producido,
+    error_ms: producido - objetivo * 1000,
+    posicion: PASO + 1,
+    abandonado: !!abandonado
+  });
+  PASO++;
+  g('p-crono').classList.remove('corriendo');
+  if (PASO < ORDEN.length) {
+    prepararPaso();
+    g('crono-pie').textContent = 'Listo. Cuando estés, seguimos con el que viene.';
+  } else {
+    pintarEstrategia();
+  }
+}
+
+function pintarEstrategia(){
+  const cont = g('opciones-estrategia');
+  cont.textContent = '';
+  ESTRATEGIAS.forEach(o => cont.appendChild(el('button',{
+    class:'opcion' + (ESTRATEGIA === o.k ? ' on' : ''), type:'button', txt:o.lbl,
+    onclick:() => {
+      ESTRATEGIA = o.k;
+      g('caja-estrategia-otra').classList.toggle('oculto', o.k !== 'otra');
+      pintarEstrategia();
+    }})));
+  ver('p-estrategia');
+}
+
+// Lo que se guarda: los ensayos crudos y los resúmenes. El error con signo
+// importa: adelantarse y atrasarse no significan lo mismo.
+function resumirCrono(){
+  const buenos = ENSAYOS.filter(e => !e.abandonado);
+  const errores = buenos.map(e => e.error_ms);
+  const n = errores.length;
+  const medio = n ? errores.reduce((a, b) => a + b, 0) / n : null;
+  const absMedio = n ? errores.reduce((a, b) => a + Math.abs(b), 0) / n : null;
+  // Dispersión de los errores: cuán parejo es, más allá de si se pasa o no.
+  const desvio = n > 1
+    ? Math.sqrt(errores.reduce((a, b) => a + (b - medio) * (b - medio), 0) / (n - 1))
+    : null;
+  const red = v => v == null ? null : Math.round(v);
+  return {
+    version:'produccion_temporal', modo:'medicion',
+    objetivos: intervalos(), orden: ORDEN, ensayos: ENSAYOS,
+    error_medio_ms: red(medio), error_absoluto_medio_ms: red(absMedio),
+    desvio_ms: red(desvio), ensayos_validos: n,
+    estrategia: ESTRATEGIA,
+    estrategia_texto: ESTRATEGIA === 'otra' ? (g('estrategia-otra').value.trim() || null) : null
+  };
+}
+
+async function enviarCrono(){
+  g('error-crono').style.display = 'none';
+  const invalida = g('chk-invalida-crono').checked;
+  if (!invalida && !ESTRATEGIA) { fallar('error-crono', 'Elegí cómo lo hizo.'); return; }
+  if (invalida && !g('motivo-crono').value.trim()) {
+    fallar('error-crono', 'Escribí qué pasó, aunque sea en pocas palabras.'); return; }
+
+  const datos = resumirCrono();
+  const declarado = datosDeclarados();
+  if (Object.keys(declarado).length) datos.datos_declarados = declarado;
+
+  g('btn-enviar-crono').disabled = true;
+  g('btn-enviar-crono').textContent = 'Enviando…';
+  try {
+    const { data, error } = await sb.rpc('guardar_prueba', {
+      p_codigo: CODIGO, p_atleta_id: ATLETA.id, p_datos: datos,
+      p_aplicada_por: g('d-aplica').value.trim() || null,
+      p_invalida: invalida, p_motivo_invalidez: invalida ? g('motivo-crono').value.trim() : null
+    });
+    if (error) throw error;
+    if (!data || !data.ok) { fallar('error-crono', MOTIVOS[data && data.motivo] || 'No se pudo guardar.'); return; }
+    HECHOS[ATLETA.id] = true;
+    mostrarListoCrono(datos, invalida);
+  } catch(e) {
+    fallar('error-crono', 'No se pudo enviar. Revisá el internet; los datos siguen acá, probá de nuevo.');
+    console.error(e);
+  } finally {
+    g('btn-enviar-crono').disabled = false;
+    g('btn-enviar-crono').textContent = 'Enviar';
+  }
+}
+
+// Al atleta no se le muestra su resultado: sabría si se adelanta o se atrasa
+// y la próxima toma vendría calibrada.
+function mostrarListoCrono(datos, invalida){
+  g('listo-texto').textContent = invalida
+    ? 'Quedó registrada como no válida, con el motivo. Eso también es información.'
+    : 'Listo, ' + ATLETA.nombre + '. Gracias.';
+  g('listo-resultados').textContent = '';
+  g('btn-otro').classList.toggle('oculto', ACCESO.tipo !== 'sesion');
+  ver('p-listo');
 }
 
 // ── Cronómetro ────────────────────────────────────────────────────────────
@@ -497,6 +741,20 @@ function leerLaminas(){
   return out;
 }
 
+// Lo que el atleta completó o corrigió sobre sí mismo. No toca su ficha:
+// viaja dentro de la evaluación para que la psicóloga lo confirme.
+function datosDeclarados(){
+  const declarado = {};
+  const nom = g('d-nombre').value.trim(), nac = g('d-nacimiento').value;
+  if (nom && nom !== ATLETA.nombre) declarado.nombre = nom;
+  if (nac && nac !== (ATLETA.fecha_nacimiento || '').substring(0, 10)) declarado.fecha_nacimiento = nac;
+  CAMPOS_ATLETA.forEach(k => {
+    const v = g('d-' + k).value.trim();
+    if (v && v !== (ATLETA[k] || '')) declarado[k] = v;
+  });
+  return declarado;
+}
+
 async function enviar(){
   g('error-enviar').style.display = 'none';
   const invalida = g('chk-invalida').checked;
@@ -513,14 +771,7 @@ async function enviar(){
     fallar('error-enviar', 'Escribí qué pasó, aunque sea en pocas palabras.'); return; }
 
   const puntajes = puntuar(laminas);
-  const declarado = {};
-  const nom = g('d-nombre').value.trim(), nac = g('d-nacimiento').value;
-  if (nom && nom !== ATLETA.nombre) declarado.nombre = nom;
-  if (nac && nac !== (ATLETA.fecha_nacimiento || '').substring(0, 10)) declarado.fecha_nacimiento = nac;
-  CAMPOS_ATLETA.forEach(k => {
-    const v = g('d-' + k).value.trim();
-    if (v && v !== (ATLETA[k] || '')) declarado[k] = v;
-  });
+  const declarado = datosDeclarados();
 
   const datos = {
     version: 'golden', modo: 'examinador', ventana_seg: VENTANA,
@@ -571,6 +822,13 @@ function mostrarListo(p, invalida){
 
 function otroAtleta(){
   ATLETA = null; LAMINA = 0; TIEMPOS = {};
+  ENSAYOS = []; PASO = 0; CORRIENDO = false; ESTRATEGIA = null;
+  clearTimeout(CORTE);
+  g('chk-invalida-crono').checked = false;
+  g('motivo-crono').value = '';
+  g('estrategia-otra').value = '';
+  g('caja-motivo-crono').classList.add('oculto');
+  g('caja-estrategia-otra').classList.add('oculto');
   g('chk-invalida').checked = false;
   g('motivo').value = '';
   g('caja-motivo').classList.add('oculto');
@@ -580,7 +838,15 @@ function otroAtleta(){
 g('btn-entrar').addEventListener('click', entrar);
 g('codigo').addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
 g('btn-a-instrucciones').addEventListener('click', aInstrucciones);
-g('btn-empezar').addEventListener('click', () => { LAMINA = 0; TIEMPOS = {}; prepararLamina(); });
+g('btn-empezar').addEventListener('click', () => {
+  if (esCrono()) arrancarCrono();
+  else { LAMINA = 0; TIEMPOS = {}; prepararLamina(); }
+});
+g('btn-crono').addEventListener('click', botonCrono);
+g('btn-enviar-crono').addEventListener('click', enviarCrono);
+g('chk-invalida-crono').addEventListener('change', () => {
+  g('caja-motivo-crono').classList.toggle('oculto', !g('chk-invalida-crono').checked);
+});
 g('btn-reloj').addEventListener('click', botonReloj);
 g('btn-enviar').addEventListener('click', enviar);
 g('btn-otro').addEventListener('click', otroAtleta);
@@ -591,6 +857,15 @@ g('chk-invalida').addEventListener('change', () => {
 
 // Si se interrumpe una lámina en curso, no se retoma: hay que rehacerla.
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden && CORRIENDO) {
+    // Se corta el intento: no se sabe qué pasó mientras la pantalla no estaba.
+    clearTimeout(CORTE);
+    CORRIENDO = false;
+    g('p-crono').classList.remove('corriendo');
+    g('crono-pie').textContent = 'Se interrumpió. Este intento hay que repetirlo.';
+    g('btn-crono').textContent = 'Repetir el intento';
+    return;
+  }
   if (document.hidden && corriendo) {
     clearInterval(temporizador);
     corriendo = false;

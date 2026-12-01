@@ -9,6 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/demo.js"></script>
+<script src="/lecturas.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
@@ -90,6 +91,15 @@ nav a.activo{background:var(--marca);color:#fff}
 .item-fila{display:flex;align-items:baseline;gap:8px}
 .chapa-falta{margin-left:auto;background:rgba(250,178,25,.18);color:#8a6100;border:1px solid rgba(250,178,25,.5);border-radius:20px;padding:1px 8px;font-size:11px;font-weight:800;white-space:nowrap}
 .item[aria-current="true"] .chapa-falta{background:rgba(255,255,255,.22);color:#fff;border-color:rgba(255,255,255,.4)}
+.sugerida{background:var(--plano);border:1px dashed var(--eje);border-radius:10px;
+  padding:14px 16px;margin-top:14px}
+.sugerida-cab{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  flex-wrap:wrap;margin-bottom:7px}
+.sugerida-lbl{font-size:11px;font-weight:800;color:var(--ink3);text-transform:uppercase;letter-spacing:.7px}
+.sugerida-txt{font-size:14.5px;color:var(--ink2);line-height:1.65}
+.sugerida-mide{font-size:13px;color:var(--ink3);line-height:1.6;margin-top:9px;
+  padding-top:9px;border-top:1px solid var(--linea)}
+.sugerida-mide b{color:var(--ink2)}
 .aviso-declarado{background:rgba(26,168,224,.08);border:1px solid var(--marca);border-radius:10px;
   padding:13px 15px;margin-bottom:14px;font-size:14.5px}
 .aviso-declarado b{font-weight:800}
@@ -749,6 +759,8 @@ function seccionStroop(evs, hayInv){
   }
 
   sec.appendChild(bloqueTexto('Interpretación', ultima.interpretacion));
+  const sug = bloqueSugerida(ultima, evs.slice(0, -1));
+  if (sug) sec.appendChild(sug);
   avisoInvalidas(sec, hayInv);
   return sec;
 }
@@ -820,6 +832,49 @@ async function resolverDeclarado(id, ev, campo, aceptar){
     }
   } else avisar('Se deja la ficha como está');
   abrirFicha(id);
+}
+
+// La app no concluye: ofrece una lectura y la psicóloga la reescribe. Mientras
+// no la edite y la guarde, el perfil sigue contando como incompleto.
+function bloqueSugerida(ev, previas){
+  if (typeof Lecturas === 'undefined') return null;
+  const l = Lecturas.de(ev && ev.tipo);
+  if (!l) return null;
+  const notas = Lecturas.sugerida(ev, previas);
+  const caja = el('div',{class:'sugerida'});
+  const cab = el('div',{class:'sugerida-cab'},[
+    el('span',{class:'sugerida-lbl',txt: notas ? 'Lectura sugerida · no es tu interpretación'
+                                               : 'Qué mide esta prueba'})
+  ]);
+  if (notas) cab.appendChild(el('button',{class:'btn-editar',txt:'Usar como borrador',
+    onclick:() => usarBorrador(ev, previas)}));
+  caja.appendChild(cab);
+  if (notas) caja.appendChild(el('div',{class:'sugerida-txt',txt:notas.join(' ')}));
+  const pie = el('div',{class:'sugerida-mide'});
+  pie.appendChild(el('div',null,[ el('b',{txt:'Mide: '}), document.createTextNode(l.mide) ]));
+  pie.appendChild(el('div',{style:'margin-top:5px'},[
+    el('b',{txt:'Cómo se lee: '}), document.createTextNode(l.comoSeLee) ]));
+  if (l.limites) pie.appendChild(el('div',{style:'margin-top:5px'},[
+    el('b',{txt:'Qué no se puede concluir: '}), document.createTextNode(l.limites) ]));
+  caja.appendChild(pie);
+  return caja;
+}
+
+// Copia la lectura al editor de la evaluación, abierto, para que la reescriba.
+// No la guarda: si se guardara sola, el perfil quedaría "completo" con un
+// texto que nadie leyó.
+function usarBorrador(ev, previas){
+  const texto = Lecturas.borrador(ev, previas);
+  if (!texto) return;
+  abrirEditor('evaluacion', ev.id);
+  setTimeout(() => {
+    const campo = document.getElementById('ed-interp');
+    if (!campo) { avisar('Copiá la lectura a mano: no encontré el campo.'); return; }
+    const previo = (campo.value || '').trim();
+    campo.value = previo ? previo + '\n\n' + texto : texto;
+    campo.focus();
+    avisar('Copiada. Revisala y guardá.');
+  }, 150);
 }
 
 function etiquetaNivel(n){

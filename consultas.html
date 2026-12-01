@@ -9,6 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/demo.js"></script>
+<script src="/lecturas.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
 :root{
@@ -305,6 +306,17 @@ function compuestosDe(ev){
   return o;
 }
 
+// Las pruebas nuevas no se interpretan solas: hay que decirle al modelo qué
+// miden y cómo se leen, o inventa. Sale del mismo archivo que usa la ficha.
+function comoSeLeenLasPruebas(){
+  if (typeof Lecturas === 'undefined') return '';
+  const usadas = [...new Set(EVALUACIONES.map(e => e.tipo))];
+  const partes = usadas.map(t => Lecturas.de(t)).filter(Boolean).map(l =>
+    '- ' + l.nombre + '. Mide: ' + l.mide + ' Cómo se lee: ' + l.comoSeLee +
+    (l.limites ? ' Qué NO se puede concluir: ' + l.limites : ''));
+  return partes.length ? '\n\nCÓMO SE LEEN ESTAS PRUEBAS\n' + partes.join('\n') : '';
+}
+
 function armarContexto(){
   const porAtleta = {};
   EVALUACIONES.forEach(e => { (porAtleta[e.atleta_id] = porAtleta[e.atleta_id] || []).push(e); });
@@ -338,7 +350,27 @@ function armarContexto(){
           if (d.rasgo  != null) bloque.ansiedad.rasgo  = d.rasgo  + (d.rasgo_nivel  ? ' (' + d.rasgo_nivel  + ')' : '');
         }
         else if (e.tipo === 'loehr') bloque.loehr = compuestosDe(e);
-        else bloque[e.tipo] = d;
+        else if (e.tipo === 'stroop') {
+          const ac = d.aciertos || {};
+          bloque.stroop = { palabras: ac.P, colores: ac.C, palabra_color: ac.PC,
+                            interferencia: d.interferencia };
+        }
+        else if (e.tipo === 'cronometro') {
+          bloque.calculo_de_tiempo = {
+            objetivos_seg: d.objetivos,
+            error_medio_seg: d.error_medio_ms == null ? null : Math.round(d.error_medio_ms) / 1000,
+            error_absoluto_medio_seg: d.error_absoluto_medio_ms == null ? null
+                                      : Math.round(d.error_absoluto_medio_ms) / 1000,
+            dispersion_seg: d.desvio_ms == null ? null : Math.round(d.desvio_ms) / 1000,
+            estrategia: d.estrategia
+          };
+        }
+        else if (e.tipo === 'prearranque') {
+          bloque.prearranque = { energia: d.energia, control: d.control, dificultad: d.dificultad };
+        }
+        // Una prueba que todavía no sabemos resumir no se vuelca entera: el
+        // JSON crudo le ocupa lugar al modelo y no le dice nada.
+        else bloque[e.tipo] = 'registrada';
         if (e.interpretacion) {
           bloque.interpretaciones = bloque.interpretaciones || {};
           bloque.interpretaciones[NOMBRE_PRUEBA[e.tipo] || e.tipo] = recortar(e.interpretacion);
@@ -579,7 +611,8 @@ async function preguntar(){
     'invalidez sola, y conviene reaplicar la prueba antes de concluir.\n\n' +
 
     'Nombrá a los atletas concretos cuando corresponda. Usá tablas de markdown si ayudan a comparar.\n\n' +
-    'Atletas (' + ATLETAS.length + '):\n' + CONTEXTO + '\n\nPregunta: ' + pregunta;
+    comoSeLeenLasPruebas() +
+    '\n\nAtletas (' + ATLETAS.length + '):\n' + CONTEXTO + '\n\nPregunta: ' + pregunta;
 
   try {
     const ses = await sb.auth.getSession();
