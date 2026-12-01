@@ -155,6 +155,13 @@ table.lista tr:last-child td{border-bottom:none}
       <span class="ayuda" style="margin:0;align-self:center">Prueba</span>
       <div class="fichas" id="pruebas"></div>
     </div>
+    <div id="config-cronometro" style="display:none;margin-bottom:16px">
+      <label>Intervalos a calcular, en segundos</label>
+      <div class="fichas" id="intervalos"></div>
+      <div class="ayuda" style="margin:9px 0 0">Se le presentan en orden al azar, para que no
+        calcule uno con el anterior. Los cortos se pueden contar; los largos no, y ahí se ve
+        otra cosa.</div>
+    </div>
     <div class="fichas" style="margin-bottom:16px">
       <span class="ayuda" style="margin:0;align-self:center">Para</span>
       <button class="ficha on" id="tipo-atleta" type="button" onclick="elegirTipo('atleta')">Un atleta</button>
@@ -244,7 +251,14 @@ const DOMINIO = 'tds.example.com';
 
 // Las pruebas que se pueden tomar con un código. La pantalla se llama
 // "Códigos" y no "Stroop" justamente porque acá van a entrar las demás.
-const PRUEBAS = [{ k:'stroop', lbl:'Stroop' }];
+const PRUEBAS = [
+  { k:'stroop',     lbl:'Stroop' },
+  { k:'cronometro', lbl:'Cálculo de tiempo' }
+];
+// Los intervalos que va a tener que calcular el atleta, en segundos. Van
+// guardados en el código: el atleta no elige nada.
+const INTERVALOS_SUGERIDOS = [10, 20, 30, 45, 60];
+let INTERVALOS = [10, 20, 30];
 let ATLETAS = [], CODIGOS = [], TIPO = 'atleta', ELEGIDO = null, GRUPO = [], PRUEBA = 'stroop';
 
 function g(id){ return document.getElementById(id); }
@@ -315,6 +329,36 @@ function pintarPruebas(){
   PRUEBAS.forEach(p => cont.appendChild(el('button',{
     class:'ficha' + (PRUEBA === p.k ? ' on' : ''), type:'button', txt:p.lbl,
     onclick:() => { PRUEBA = p.k; pintarPruebas(); }})));
+  g('config-cronometro').style.display = PRUEBA === 'cronometro' ? 'block' : 'none';
+  if (PRUEBA === 'cronometro') pintarIntervalos();
+}
+
+function pintarIntervalos(){
+  const cont = g('intervalos');
+  cont.textContent = '';
+  const todos = [...new Set(INTERVALOS_SUGERIDOS.concat(INTERVALOS))].sort((a,b) => a - b);
+  todos.forEach(n => cont.appendChild(el('button',{
+    class:'ficha' + (INTERVALOS.includes(n) ? ' on' : ''), type:'button', txt:n + ' s',
+    onclick:() => {
+      INTERVALOS = INTERVALOS.includes(n) ? INTERVALOS.filter(x => x !== n) : INTERVALOS.concat([n]);
+      INTERVALOS.sort((a,b) => a - b);
+      pintarIntervalos();
+    }})));
+  const otro = el('input',{type:'number',class:'campo',id:'otro-intervalo',min:'3',max:'600',
+    placeholder:'Otro…',style:'width:110px;padding:8px 12px;font-size:14.5px'});
+  otro.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    const n = Number(otro.value);
+    if (n >= 3 && n <= 600 && !INTERVALOS.includes(n)) {
+      INTERVALOS.push(n); INTERVALOS.sort((a,b) => a - b);
+    }
+    otro.value = '';
+    pintarIntervalos();
+  });
+  cont.appendChild(otro);
+  cont.appendChild(el('span',{class:'ayuda',style:'margin:0;align-self:center',
+    txt: INTERVALOS.length ? INTERVALOS.length + (INTERVALOS.length === 1 ? ' intento' : ' intentos')
+                           : 'elegí al menos uno'}));
 }
 
 function elegirTipo(t){
@@ -438,6 +482,9 @@ async function generar(){
       : 'Elegí a qué atleta.');
     return;
   }
+  if (PRUEBA === 'cronometro' && !INTERVALOS.length) {
+    fallar('Elegí al menos un intervalo para el cálculo de tiempo.'); return;
+  }
   if (TIPO === 'sesion' && !GRUPO.length) {
     const escrito = g('buscar-grupo').value.trim();
     fallar(escrito
@@ -461,7 +508,8 @@ async function generar(){
       // Un código de atleta se gasta al abrir: dos entradas, una por si
       // entra por error. Uno de jornada recorre al grupo, así que no se
       // limita por aperturas sino por el día.
-      max_aperturas: TIPO === 'atleta' ? 2 : null
+      max_aperturas: TIPO === 'atleta' ? 2 : null,
+      config: PRUEBA === 'cronometro' ? { intervalos: INTERVALOS } : {}
     };
     if (TIPO === 'atleta') {
       fila.atleta_id = ELEGIDO.id;
@@ -521,9 +569,12 @@ function tarjetaEntrega(a){
     dibujarQR(enlace),
     el('div',{class:'entrega-datos'},[
       el('div',{class:'codigo-grande',txt:a.codigo}),
-      el('div',{class:'codigo-sub',txt:(a.etiqueta || '') + ' · ' +
-        (a.tipo === 'atleta' ? 'un atleta, una toma' : cuantos + ' atletas, toda la jornada') +
-        ' · vence el ' + fechaCorta(a.vence)}),
+      el('div',{class:'codigo-sub',txt:[
+        (PRUEBAS.find(p => p.k === a.prueba) || {}).lbl || a.prueba,
+        a.etiqueta,
+        a.tipo === 'atleta' ? 'un atleta, una toma' : cuantos + ' atletas, toda la jornada',
+        'vence el ' + fechaCorta(a.vence)
+      ].filter(Boolean).join(' · ')}),
       el('div',{class:'enlace',txt:enlace}),
       el('div',{class:'acciones no-imprimir'},[
         el('button',{class:'btn-chico',txt:'Copiar código',onclick:() => copiar(a.codigo, 'Código copiado')}),
@@ -596,6 +647,8 @@ function pintarTabla(){
     const fila = el('tr');
     fila.appendChild(el('td',null,[ el('span',{class:'mono',txt:a.codigo}) ]));
     fila.appendChild(el('td',{txt:a.etiqueta || '—'}));
+    fila.appendChild(el('td',{style:'font-size:13px;color:var(--ink2)',
+      txt:(PRUEBAS.find(p => p.k === a.prueba) || {}).lbl || a.prueba || '—'}));
     fila.appendChild(el('td',{txt:a.tipo === 'atleta' ? 'Un atleta' :
       (a.plantel || []).length + ' atletas'}));
     fila.appendChild(el('td',null,[ el('span',{class:'chapa',
@@ -614,7 +667,7 @@ function pintarTabla(){
   cont.appendChild(el('div',{class:'tabla-scroll'},[
     el('table',{class:'lista'},[
       el('thead',null,[ el('tr',null,[
-        el('th',{txt:'Código'}), el('th',{txt:'Para'}), el('th',{txt:'Alcance'}),
+        el('th',{txt:'Código'}), el('th',{txt:'Para'}), el('th',{txt:'Prueba'}), el('th',{txt:'Alcance'}),
         el('th',{txt:'Estado'}), el('th',{txt:'Vence'}), el('th',{class:'no-imprimir',txt:''})
       ]) ]),
       cuerpo
