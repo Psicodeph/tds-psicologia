@@ -102,6 +102,20 @@ tr.fila-resultados td{padding-top:0}
 .resultado-linea{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0}
 .resultado-nom{font-weight:700;font-size:14.5px}
 .resultado-inv{font-size:11.5px;font-weight:800;color:var(--critico)}
+#telon{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:900;display:flex;
+  align-items:center;justify-content:center;padding:18px}
+.cartel{background:var(--superficie);border-radius:14px;padding:22px;max-width:440px;width:100%;
+  box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.cartel h3{font-size:19px;font-weight:900;margin-bottom:9px}
+.cartel p{font-size:14.5px;color:var(--ink2);line-height:1.6;margin-bottom:9px}
+.cartel .opciones{display:flex;flex-direction:column;gap:9px;margin-top:16px}
+.cartel button{width:100%;border-radius:10px;padding:13px 15px;font-family:inherit;
+  font-size:15.5px;font-weight:800;cursor:pointer;text-align:left;border:1.5px solid var(--borde);
+  background:var(--plano);color:var(--ink)}
+.cartel button:hover{border-color:var(--marca)}
+.cartel button.peligro{color:var(--critico);border-color:rgba(208,59,59,.45)}
+.cartel button.peligro:hover{background:rgba(208,59,59,.08);border-color:var(--critico)}
+.cartel button small{display:block;font-weight:600;font-size:12.5px;color:var(--ink3);margin-top:3px}
 .sin-perfil{font-size:11px;color:var(--serio);font-weight:800}
 
 #aviso{position:fixed;left:50%;transform:translateX(-50%);top:14px;background:var(--superficie);border:1px solid var(--borde);border-radius:10px;padding:11px 18px;box-shadow:0 10px 30px rgba(0,0,0,.2);font-size:14.5px;font-weight:700;z-index:999;opacity:0;pointer-events:none;transition:opacity .15s}
@@ -744,8 +758,11 @@ function pintarTabla(){
       acc.appendChild(el('button',{class:'btn-chico',txt:'Ver QR',
         onclick:() => mostrarRecien(a)}));
       acc.appendChild(el('button',{class:'btn-chico peligro',style:'margin-left:5px',txt:'Anular',
-        onclick:() => anular(a)}));
+        title:'Deja de servir, pero el código queda en la lista', onclick:() => anular(a)}));
     }
+    // Eliminar está siempre: también se borran los de prueba y los vencidos.
+    acc.appendChild(el('button',{class:'btn-chico peligro',style:'margin-left:5px',txt:'Eliminar',
+      title:'Lo borra de la lista', onclick:() => eliminarCodigo(a)}));
     fila.appendChild(acc);
     cuerpo.appendChild(fila);
 
@@ -775,10 +792,79 @@ function pintarTabla(){
   ]));
 }
 
+// Un cartel con opciones en vez de un confirm: borrar un código es una cosa
+// y borrar la evaluación de un atleta es otra bastante más grave. Un sí o no
+// no alcanza para distinguirlas.
+function preguntar(titulo, texto, opciones){
+  const telon = el('div',{id:'telon'});
+  const cerrar = () => { if (telon.parentNode) document.body.removeChild(telon); };
+  const caja = el('div',{class:'cartel'},[
+    el('h3',{txt:titulo}),
+    el('p',{txt:texto})
+  ]);
+  const lista = el('div',{class:'opciones'});
+  opciones.forEach(o => {
+    const b = el('button',{class: o.peligro ? 'peligro' : '', type:'button'});
+    b.appendChild(document.createTextNode(o.lbl));
+    if (o.detalle) b.appendChild(el('small',{txt:o.detalle}));
+    b.addEventListener('click', () => { cerrar(); if (o.hacer) o.hacer(); });
+    lista.appendChild(b);
+  });
+  lista.appendChild(el('button',{type:'button',txt:'Cancelar',onclick:cerrar}));
+  caja.appendChild(lista);
+  telon.appendChild(caja);
+  telon.addEventListener('click', e => { if (e.target === telon) cerrar(); });
+  document.addEventListener('keydown', function esc(e){
+    if (e.key === 'Escape') { cerrar(); document.removeEventListener('keydown', esc); }
+  });
+  document.body.appendChild(telon);
+}
+
+function eliminarCodigo(a){
+  const res = resultadosDe(a);
+  if (!res.length) {
+    preguntar('Eliminar el código ' + a.codigo,
+      'No llegó a cargarse ninguna toma con este código, así que no se pierde ningún dato. ' +
+      'No se puede deshacer.',
+      [{ lbl:'Eliminar el código', peligro:true, hacer:() => borrarCodigo(a, false) }]);
+    return;
+  }
+  const cuantas = res.length;
+  const quienes = [...new Set(res.map(r => nombreDe(r.atleta_id)))].join(', ');
+  preguntar('Eliminar el código ' + a.codigo,
+    'Con este código se cargaron ' + cuantas + (cuantas === 1 ? ' toma' : ' tomas') +
+    ' (' + quienes + '). Elegí qué hacer con ' + (cuantas === 1 ? 'ella' : 'ellas') + '.',
+    [
+      { lbl:'Eliminar solo el código', detalle:'Las tomas quedan en la ficha del atleta.',
+        peligro:true, hacer:() => borrarCodigo(a, false) },
+      { lbl:'Eliminar el código y ' + (cuantas === 1 ? 'la toma' : 'las ' + cuantas + ' tomas'),
+        detalle:'Se borran de la ficha. Es lo que corresponde si la toma salió mal y se va a repetir.',
+        peligro:true, hacer:() => borrarCodigo(a, true) }
+    ]);
+}
+
+async function borrarCodigo(a, tambienTomas){
+  if (tambienTomas) {
+    const ids = resultadosDe(a).map(r => r.evaluacion_id).filter(Boolean);
+    if (ids.length) {
+      const re = await sb.from('evaluaciones').delete().in('id', ids);
+      if (re.error) { avisar(re.error.message || 'No se pudieron borrar las tomas.', true);
+                      console.error(re.error); return; }
+    }
+  }
+  const r = await sb.from('accesos').delete().eq('id', a.id);
+  if (r.error) { avisar(r.error.message || 'No se pudo eliminar el código.', true);
+                 console.error(r.error); return; }
+  CODIGOS = CODIGOS.filter(x => x.id !== a.id);
+  delete ABIERTOS[a.id];
+  pintarTabla();
+  avisar(tambienTomas ? 'Código y tomas eliminados' : 'Código eliminado');
+}
+
 async function anular(a){
   if (!confirm('¿Anular el código ' + a.codigo + '? Deja de servir en el acto.')) return;
   const r = await sb.from('accesos').update({ anulado: true }).eq('id', a.id);
-  if (r.error) { avisar('No se pudo anular.', true); return; }
+  if (r.error) { avisar(r.error.message || 'No se pudo anular.', true); return; }
   a.anulado = true;
   pintarTabla();
   avisar('Código anulado');
