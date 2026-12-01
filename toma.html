@@ -557,11 +557,30 @@ function resumirCrono(){
     ? Math.sqrt(errores.reduce((a, b) => a + (b - medio) * (b - medio), 0) / (n - 1))
     : null;
   const red = v => v == null ? null : Math.round(v);
+
+  // Por duración. Repetir un mismo intervalo es lo que permite hablar de si
+  // es parejo: la dispersión entre un intento de 10 y uno de 30 está inflada
+  // por la diferencia de duración, no dice si es consistente.
+  const porObjetivo = [];
+  [...new Set(buenos.map(e => e.objetivo_seg))].sort((a, b) => a - b).forEach(obj => {
+    const dels = buenos.filter(e => e.objetivo_seg === obj).map(e => e.error_ms);
+    const m = dels.reduce((a, b) => a + b, 0) / dels.length;
+    const sd = dels.length > 1
+      ? Math.sqrt(dels.reduce((a, b) => a + (b - m) * (b - m), 0) / (dels.length - 1))
+      : null;
+    porObjetivo.push({
+      objetivo_seg: obj, n: dels.length,
+      error_medio_ms: red(m), desvio_ms: red(sd),
+      // El error relativo es lo único comparable entre duraciones distintas.
+      error_relativo: Math.round(Math.abs(m) / (obj * 1000) * 1000) / 1000
+    });
+  });
+
   return {
     version:'produccion_temporal', modo:'medicion',
     objetivos: intervalos(), orden: ORDEN, ensayos: ENSAYOS,
     error_medio_ms: red(medio), error_absoluto_medio_ms: red(absMedio),
-    desvio_ms: red(desvio), ensayos_validos: n,
+    desvio_ms: red(desvio), por_objetivo: porObjetivo, ensayos_validos: n,
     estrategia: ESTRATEGIA,
     estrategia_texto: ESTRATEGIA === 'otra' ? (g('estrategia-otra').value.trim() || null) : null
   };
