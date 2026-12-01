@@ -467,9 +467,15 @@ async function arrancar(){
   document.getElementById('contador').textContent = '(' + ATLETAS.length + ')';
   pintarLista();
   // Al volver de guardar una evaluación se abre directo la ficha del atleta.
-  const pedido = new URLSearchParams(location.search).get('atleta');
+  const params = new URLSearchParams(location.search);
+  const pedido = params.get('atleta');
+  const evPedida = params.get('evaluacion');
   if (pedido && ATLETAS.some(a => a.id === pedido)) {
     abrirFicha(pedido);
+    // Si vino con una evaluación, se abre su editor: es el salto desde la
+    // pantalla de códigos, para no tener que buscarla a mano.
+    if (evPedida && (PORATLETA[pedido] || []).some(e => e.id === evPedida))
+      abrirEditor('evaluacion', evPedida);
     history.replaceState(null, '', '/atletas');
   }
 }

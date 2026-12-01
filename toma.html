@@ -84,6 +84,16 @@ label{display:block;font-size:13px;font-weight:800;color:var(--ink2);margin-bott
 .carga-lamina h3{font-size:15.5px;font-weight:800;margin-bottom:3px}
 .carga-lamina .lam-sub{font-size:13px;color:var(--ink3);font-weight:600;margin-bottom:11px}
 .par{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+/* Redondo y grande: se toca sin mirar, que es lo que hace falta cuando el
+   atleta está calculando y no quiere apuntar. Mismo color en comenzar y en
+   parar a propósito: un rojo de "parar" mete urgencia y la urgencia cambia
+   la percepción del tiempo, que es justo lo que se está midiendo. */
+.boton-redondo{display:block;margin:6px auto 0;width:min(74vw, 230px);height:min(74vw, 230px);
+  border-radius:50%;background:var(--marca);color:#fff;border:none;font-family:inherit;
+  font-size:30px;font-weight:900;cursor:pointer;line-height:1.2;padding:0;
+  box-shadow:0 8px 26px rgba(26,168,224,.32);-webkit-tap-highlight-color:transparent}
+.boton-redondo:disabled{opacity:.45;cursor:default;box-shadow:none}
+.boton-redondo:active{transform:scale(.98)}
 .opcion{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:var(--plano);
         border:1.5px solid var(--borde);border-radius:11px;padding:14px 16px;margin-bottom:9px;
         font-family:inherit;font-size:16px;font-weight:700;color:var(--ink);cursor:pointer}
@@ -214,7 +224,7 @@ label{display:block;font-size:13px;font-weight:800;color:var(--ink2);margin-bott
       <div class="reloj-pie" id="crono-pie"></div>
       <div class="pasos" id="crono-pasos"></div>
     </div>
-    <button class="boton" id="btn-crono"></button>
+    <button class="boton-redondo" id="btn-crono"></button>
   </div>
 
   <!-- 5c. Cómo lo hizo -->

@@ -97,6 +97,11 @@ table.lista tr:last-child td{border-bottom:none}
 .mono{font-family:ui-monospace,'SFMono-Regular',Menlo,monospace;font-weight:800;letter-spacing:1.5px}
 .chapa{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:11.5px;font-weight:800;white-space:nowrap}
 .vacio{color:var(--ink3);text-align:center;padding:26px 14px;font-size:14.5px}
+tr.fila-resultados td{padding-top:0}
+.resultados{background:var(--plano);border:1px solid var(--borde);border-radius:10px;padding:11px 13px}
+.resultado-linea{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0}
+.resultado-nom{font-weight:700;font-size:14.5px}
+.resultado-inv{font-size:11.5px;font-weight:800;color:var(--critico)}
 .sin-perfil{font-size:11px;color:var(--serio);font-weight:800}
 
 #aviso{position:fixed;left:50%;transform:translateX(-50%);top:14px;background:var(--superficie);border:1px solid var(--borde);border-radius:10px;padding:11px 18px;box-shadow:0 10px 30px rgba(0,0,0,.2);font-size:14.5px;font-weight:700;z-index:999;opacity:0;pointer-events:none;transition:opacity .15s}
@@ -265,6 +270,8 @@ const INTERVALOS_SUGERIDOS = [10, 20, 30, 45, 60];
 let VECES = { 10:1, 20:1, 30:1 };
 const TOPE_INTENTOS = 12;
 let ATLETAS = [], CODIGOS = [], TIPO = 'atleta', ELEGIDO = null, GRUPO = [], PRUEBA = 'stroop';
+// Qué códigos tienen desplegada su lista de resultados.
+let ABIERTOS = {};
 
 function g(id){ return document.getElementById(id); }
 function el(tag, props, hijos){
@@ -677,6 +684,17 @@ async function cargarCodigos(){
   pintarTabla();
 }
 
+function resultadosDe(a){
+  return Array.isArray(a.resultados) ? a.resultados : [];
+}
+function enlaceResultado(r){
+  return '/atletas?atleta=' + r.atleta_id + '&evaluacion=' + r.evaluacion_id;
+}
+function nombreDe(id){
+  const a = ATLETAS.find(x => x.id === id);
+  return a ? a.nombre : 'Atleta';
+}
+
 function estadoDe(a){
   if (a.anulado) return { lbl:'Anulado', color:'var(--ink3)' };
   if (a.consumido_en) return { lbl:'Usado', color:'var(--bien)' };
@@ -701,11 +719,26 @@ function pintarTabla(){
     fila.appendChild(el('td',{txt:a.etiqueta || '—'}));
     fila.appendChild(el('td',{style:'font-size:13px;color:var(--ink2)',
       txt:(PRUEBAS.find(p => p.k === a.prueba) || {}).lbl || a.prueba || '—'}));
-    fila.appendChild(el('td',{txt:a.tipo === 'atleta' ? 'Un atleta' :
-      (a.plantel || []).length + ' atletas'}));
+    const hechos = resultadosDe(a).length;
+    fila.appendChild(el('td',{txt:a.tipo === 'atleta' ? 'Un atleta'
+      : hechos + ' de ' + (a.plantel || []).length + ' atletas'}));
     fila.appendChild(el('td',null,[ el('span',{class:'chapa',
       style:'color:' + est.color + ';border:1px solid ' + est.color, txt:est.lbl}) ]));
     fila.appendChild(el('td',{style:'color:var(--ink3);font-size:13px',txt:fechaCorta(a.vence)}));
+    const res = resultadosDe(a);
+    const celdaRes = el('td',{class:'no-imprimir'});
+    if (res.length === 1) {
+      celdaRes.appendChild(el('a',{class:'btn-chico',href:enlaceResultado(res[0]),
+        style:'text-decoration:none;display:inline-block',txt:'Ver resultado'}));
+    } else if (res.length > 1) {
+      celdaRes.appendChild(el('button',{class:'btn-chico',
+        txt:(ABIERTOS[a.id] ? 'Ocultar' : 'Ver') + ' ' + res.length + ' resultados',
+        onclick:() => { ABIERTOS[a.id] = !ABIERTOS[a.id]; pintarTabla(); }}));
+    } else {
+      celdaRes.appendChild(el('span',{style:'color:var(--ink3);font-size:13px',txt:'—'}));
+    }
+    fila.appendChild(celdaRes);
+
     const acc = el('td',{class:'no-imprimir'});
     if (vivo) {
       acc.appendChild(el('button',{class:'btn-chico',txt:'Ver QR',
@@ -715,12 +748,27 @@ function pintarTabla(){
     }
     fila.appendChild(acc);
     cuerpo.appendChild(fila);
+
+    if (res.length > 1 && ABIERTOS[a.id]) {
+      const caja = el('div',{class:'resultados'});
+      res.forEach(r => caja.appendChild(el('div',{class:'resultado-linea'},[
+        el('span',{class:'resultado-nom',txt:nombreDe(r.atleta_id)}),
+        r.invalida ? el('span',{class:'resultado-inv',txt:'▲ inválida'}) : null,
+        el('span',{style:'color:var(--ink3);font-size:13px',txt:fechaCorta(r.fecha)}),
+        el('a',{class:'btn-chico',href:enlaceResultado(r),style:'text-decoration:none;margin-left:auto',
+          txt:'Ver resultado'})
+      ])));
+      cuerpo.appendChild(el('tr',{class:'fila-resultados'},[
+        el('td'), el('td',{colspan:'6'},[ caja ])
+      ]));
+    }
   });
   cont.appendChild(el('div',{class:'tabla-scroll'},[
     el('table',{class:'lista'},[
       el('thead',null,[ el('tr',null,[
         el('th',{txt:'Código'}), el('th',{txt:'Para'}), el('th',{txt:'Prueba'}), el('th',{txt:'Alcance'}),
-        el('th',{txt:'Estado'}), el('th',{txt:'Vence'}), el('th',{class:'no-imprimir',txt:''})
+        el('th',{txt:'Estado'}), el('th',{txt:'Vence'}),
+        el('th',{class:'no-imprimir',txt:'Resultado'}), el('th',{class:'no-imprimir',txt:''})
       ]) ]),
       cuerpo
     ])
