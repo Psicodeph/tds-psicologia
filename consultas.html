@@ -9,6 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/demo.js"></script>
+<script src="/conexion.js"></script>
 <script src="/lecturas.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
@@ -253,7 +254,7 @@ async function entrar(){
     if (!error) { sessionStorage.setItem('tds-auth','ok'); sessionStorage.setItem('tds-auth-time', Date.now()); arrancar(); return; }
     if (error.status === 400) { err.textContent = 'Usuario o contraseña incorrectos.'; g('clave').value = ''; }
     else throw error;
-  } catch(e) { err.textContent = 'Error de conexión. Intentá de nuevo.'; }
+  } catch(e) { Conexion.mostrar(err, e); return; }
   err.style.display = 'block';
 }
 
